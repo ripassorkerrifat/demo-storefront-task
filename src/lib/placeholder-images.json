@@ -1,0 +1,70 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-1",
+      "description": "Modern Men's Fashion",
+      "imageUrl": "https://images.unsplash.com/photo-1626557981101-aae6f84aa6ff?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxtZW4lMjBmYXNoaW9ufGVufDB8fHx8MTc3MTQ4MTQ2NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "men fashion"
+    },
+    {
+      "id": "hero-2",
+      "description": "Elegant Women's Style",
+      "imageUrl": "https://images.unsplash.com/photo-1590330297626-d7aff25a0431?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHx3b21lbiUyMGNsb3RoaW5nfGVufDB8fHx8MTc3MTUxOTI2OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "women clothing"
+    },
+    {
+      "id": "hero-3",
+      "description": "Trendy Kids Collection",
+      "imageUrl": "https://images.unsplash.com/photo-1622218286192-95f6a20083c7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxraWRzJTIwZmFzaGlvbnxlbnwwfHx8fDE3NzE1MTkyNjh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "kids fashion"
+    },
+    {
+      "id": "prod-1",
+      "description": "Premium Cotton Panjabi",
+      "imageUrl": "https://images.unsplash.com/photo-1683105653852-25028a53a3e4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwYW5qYWJpfGVufDB8fHx8MTc3MTUxOTI2OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "panjabi"
+    },
+    {
+      "id": "prod-2",
+      "description": "Silk Jamdani Sari",
+      "imageUrl": "https://images.unsplash.com/photo-1610189012906-4c0aa9b9781e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c2FyZWV8ZW58MHx8fHwxNzcxNTE5MjY4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "saree"
+    },
+    {
+      "id": "prod-3",
+      "description": "Casual Linen Shirt",
+      "imageUrl": "https://images.unsplash.com/photo-1581655353564-df123a1eb820?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxzaGlydHxlbnwwfHx8fDE3NzE1MTkyNjh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "shirt"
+    },
+    {
+      "id": "prod-4",
+      "description": "Floral Summer Kurti",
+      "imageUrl": "https://images.unsplash.com/photo-1708534246055-d7b149acb731?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8a3VydGl8ZW58MHx8fHwxNzcxNTE5MjY4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "kurti"
+    },
+    {
+      "id": "prod-5",
+      "description": "Kids Denim Overalls",
+      "imageUrl": "https://images.unsplash.com/photo-1647621122823-71750ec68e62?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxraWRzJTIwZGVuaW18ZW58MHx8fHwxNzcxNTE5MjY4fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "kids denim"
+    },
+    {
+      "id": "prod-6",
+      "description": "Designer Leather Belt",
+      "imageUrl": "https://images.unsplash.com/photo-1624222247344-550fb60583dc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxsZWF0aGVyJTIwYmVsdHxlbnwwfHx8fDE3NzE0OTYyODJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "leather belt"
+    },
+    {
+      "id": "prod-7",
+      "description": "Traditional Salwar Kameez",
+      "imageUrl": "https://images.unsplash.com/photo-1759840278381-bf7d5e332050?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxzYWx3YXIlMjBrYW1lZXp8ZW58MHx8fHwxNzcxNTEwMjYyfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "salwar kameez"
+    },
+    {
+      "id": "prod-8",
+      "description": "Printed Polo T-shirt",
+      "imageUrl": "https://images.unsplash.com/photo-1720514496161-914011a9ee02?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxwb2xvJTIwc2hpcnR8ZW58MHx8fHwxNzcxNDI0MDE3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "polo shirt"
+    }
+  ]
+}

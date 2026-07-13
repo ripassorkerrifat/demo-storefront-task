@@ -1,0 +1,103 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 96%;
+    --foreground: 275 100% 5%;
+    --card: 0 0% 100%;
+    --card-foreground: 275 100% 5%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 275 100% 5%;
+    --primary: 275 100% 25.5%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 271 76% 96%;
+    --secondary-foreground: 275 100% 25.5%;
+    --muted: 271 20% 90%;
+    --muted-foreground: 275 20% 40%;
+    --accent: 271 76% 53%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 275 20% 88%;
+    --input: 275 20% 88%;
+    --ring: 275 100% 25.5%;
+    --radius: 0.75rem;
+  }
+  .dark {
+    --background: 275 50% 5%;
+    --foreground: 0 0% 98%;
+    --card: 275 50% 8%;
+    --card-foreground: 0 0% 98%;
+    --popover: 275 50% 8%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 275 100% 25.5%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 275 50% 15%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 275 50% 15%;
+    --muted-foreground: 0 0% 63.9%;
+    --accent: 271 76% 53%;
+    --accent-foreground: 0 0% 100%;
+    --border: 275 50% 20%;
+    --input: 275 50% 20%;
+    --ring: 275 100% 25.5%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-foreground/30 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-sans;
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  @keyframes scale-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+
+  .animate-pulse-scale {
+    animation: scale-pulse 1.8s infinite ease-in-out;
+  }
+}
+
+.product-hover-details {
+  @apply transition-all duration-300 translate-y-4 opacity-0 group-hover:translate-y-0 group-hover:opacity-100;
+}
