@@ -193,17 +193,24 @@ const ZoomableImage = ({ src, alt }: { src: string; alt: string }) => {
   );
 };
 
-export default function ProductPageClient() {
+interface ProductPageClientProps {
+  initialProduct?: any;
+  initialRelatedProducts?: any;
+}
+
+export default function ProductPageClient({ initialProduct, initialRelatedProducts }: ProductPageClientProps) {
 
   const { id } = useParams();
   const productId = id as string;
 
   const { data: productItem, isFetching, isPending } = useGetProductDetails(productId!, {
     enabled: !!productId,
+    initialData: initialProduct || undefined,
   });
 
   const { data: relatedProductsData, isLoading: relatedLoading } = useGetRelatedProducts(productId!, {
     enabled: !!productId,
+    initialData: initialRelatedProducts || undefined,
   });
 
   const { data: storefrontProduct, isLoading: isStorefrontLoading } = useStoreFrontProductPage();

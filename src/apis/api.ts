@@ -23,7 +23,7 @@ const createAxiosInstance = (
     },
   });
 
-  API.interceptors.request.use((config) => {
+  instance.interceptors.request.use((config) => {
     config.headers["x-domain"] = `https://${process.env.NEXT_PUBLIC_SLUG}.boneek.site`;
     return config;
   });
@@ -33,6 +33,11 @@ const createAxiosInstance = (
 
 export const API = axios.create({
   baseURL: `${API_BASE}/${API_VERSION.V1}`,
+});
+
+API.interceptors.request.use((config) => {
+  config.headers["x-domain"] = `https://${process.env.NEXT_PUBLIC_SLUG}.boneek.site`;
+  return config;
 });
 
 export const FileAPI = createAxiosInstance(

@@ -1,21 +1,20 @@
 "use client";
 
-import { HeroBanner } from './HeroBanner';
-import { ProductGrid } from '../products/ProductGrid';
-import { useStorefrontHome } from '@/hooks/useStoreFrontHome';
+import {HeroBanner} from "./HeroBanner";
+import {ProductGrid} from "../products/ProductGrid";
+import {StorefrontHomeData} from "@/types/home";
+import {Product} from "@/types/product";
 
-export function StorefrontWrapper() {
-    const { data, isLoading, error } = useStorefrontHome();
+interface StorefrontWrapperProps {
+    storefrontHomeData?: StorefrontHomeData;
+    featuredProducts?: Product[];
+}
 
-    if (isLoading) {
-        return (
-            <div className="min-h-screen flex items-center justify-center">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-black"></div>
-            </div>
-        );
-    }
-
-    if (error) {
+export function StorefrontWrapper({
+    storefrontHomeData,
+    featuredProducts,
+}: StorefrontWrapperProps) {
+    if (!storefrontHomeData) {
         return (
             <div className="min-h-screen flex items-center justify-center">
                 <p className="text-red-500">Failed to load storefront data</p>
@@ -23,29 +22,36 @@ export function StorefrontWrapper() {
         );
     }
 
-    const heroSection = data?.sections?.find(
-        (section: any) => section.type === 'hero_slider' && section.enabled
+    const heroSection = storefrontHomeData?.sections?.find(
+        (section) => section.type === "hero_slider" && section.enabled,
     );
 
-    const featuredSection = data?.sections?.find(
-        (section: any) => section.type === 'featured_products' && section.enabled
+    const featuredSection = storefrontHomeData?.sections?.find(
+        (section) => section.type === "featured_products" && section.enabled,
     );
 
     return (
         <>
-            {heroSection && heroSection.blocks && heroSection.blocks.length > 0 && (
-                <HeroBanner
-                    blocks={heroSection.blocks}
-                    autoplay={heroSection.settings.autoplay}
-                    autoplaySpeed={heroSection.settings.autoplay_speed}
-                />
-            )}
+            {heroSection &&
+                heroSection.blocks &&
+                heroSection.blocks.length > 0 && (
+                    <HeroBanner
+                        blocks={heroSection.blocks}
+                        autoplay={heroSection.settings.autoplay}
+                        autoplaySpeed={heroSection.settings.autoplay_speed}
+                    />
+                )}
 
             {featuredSection && (
                 <ProductGrid
                     title={featuredSection.settings.title}
-                    limit={parseInt(featuredSection.settings.limit)}
+                    limit={
+                        featuredSection.settings.limit
+                            ? parseInt(featuredSection.settings.limit)
+                            : null
+                    }
                     orderBy={featuredSection.settings.order_by}
+                    products={featuredProducts}
                 />
             )}
         </>

@@ -1,7 +1,7 @@
 import ProductPageClient from "./ProductPageClient";
 import { headers } from 'next/headers';
 import { getStoreFrontSSR } from "@/apis/storefrontApi";
-import { getProductDetails, getProductDetailsTitle } from "@/apis/productsApi";
+import { getProductDetails, getProductDetailsTitle, getRelatedProducts } from "@/apis/productsApi";
 import { stripHtmlAndLimit } from "@/lib/utils";
 
 export async function generateMetadata({ params }: any) {
@@ -43,6 +43,19 @@ export async function generateMetadata({ params }: any) {
   };
 }
 
-export default function Page() {
-  return <ProductPageClient />;
+interface PageProps {
+  params: Promise<{ id: string }>;
+}
+
+export default async function Page({ params }: PageProps) {
+  const { id } = await params;
+  const productData = await getProductDetails(id);
+  const relatedProductsData = await getRelatedProducts(id);
+
+  return (
+    <ProductPageClient
+      initialProduct={productData}
+      initialRelatedProducts={relatedProductsData}
+    />
+  );
 }

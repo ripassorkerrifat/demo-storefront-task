@@ -1,23 +1,35 @@
-import { Suspense } from 'react';
-import { Header } from '@/components/layout/Header';
-import { Footer } from '@/components/layout/Footer';
-import { StorefrontWrapper } from '@/components/home/StorefrontWrapper';
+import {Suspense} from "react";
+import {Header} from "@/components/layout/Header";
+import {Footer} from "@/components/layout/Footer";
+import {StorefrontWrapper} from "@/components/home/StorefrontWrapper";
+import {getStorefrontHome} from "@/actions/settings";
+import {getFeaturedProducts} from "@/actions/products";
 
-export default function Home() {
-  
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Header />
+export default async function Home() {
+    const [storefrontHomeData, featuredProducts] = await Promise.all([
+        getStorefrontHome(),
+        getFeaturedProducts(),
+    ]);
 
-      <main className="flex-grow">
-        <Suspense fallback={
-          <div className="py-20 text-center">Loading storefront...</div>
-        }>
-          <StorefrontWrapper />
-        </Suspense>
-      </main>
+    return (
+        <div className="min-h-screen flex flex-col">
+            <Header />
 
-      <Footer />
-    </div>
-  );
+            <main className="flex-grow">
+                <Suspense
+                    fallback={
+                        <div className="py-20 text-center">
+                            Loading storefront...
+                        </div>
+                    }>
+                    <StorefrontWrapper
+                        storefrontHomeData={storefrontHomeData}
+                        featuredProducts={featuredProducts}
+                    />
+                </Suspense>
+            </main>
+
+            <Footer />
+        </div>
+    );
 }

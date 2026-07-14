@@ -1,6 +1,5 @@
-import { checkoutAPI, CheckoutPayload, CheckoutResponse } from '@/apis/checkoutApi';
+import { CheckoutPayload, CheckoutResponse } from '@/apis/checkoutApi';
 import { useState } from 'react';
-
 
 interface UseCheckoutReturn {
     createOrder: (payload: CheckoutPayload, domain?: string) => Promise<CheckoutResponse>;
@@ -18,7 +17,20 @@ export const useCheckout = (): UseCheckoutReturn => {
         setError(null);
 
         try {
-            const response = await checkoutAPI.createOrder(payload, domain);
+            const res = await fetch('/api/checkout', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.message || 'Failed to submit order');
+            }
+
+            const response: CheckoutResponse = await res.json();
 
             if (!response.success) {
                 setError(response.message || 'Order creation failed');

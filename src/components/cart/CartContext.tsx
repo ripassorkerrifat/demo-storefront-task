@@ -39,7 +39,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isCartSidebarEnabled, setIsCartSidebarEnabled] = useState<boolean>(true);
   const { data: storefront, isLoading } = useStoreFront();
   const isInitialized = useRef(false);
-  const saveTimeoutRef = useRef<NodeJS.Timeout>();
+  const saveTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined);
   const validatedCartSignatureRef = useRef('');
 
   useEffect(() => {
