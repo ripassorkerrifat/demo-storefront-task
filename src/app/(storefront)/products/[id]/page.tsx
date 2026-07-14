@@ -1,61 +1,72 @@
 import ProductPageClient from "./ProductPageClient";
-import { headers } from 'next/headers';
-import { getStoreFrontSSR } from "@/apis/storefrontApi";
-import { getProductDetails, getProductDetailsTitle, getRelatedProducts } from "@/apis/productsApi";
-import { stripHtmlAndLimit } from "@/lib/utils";
+import {headers} from "next/headers";
+import {getStoreFrontSSR} from "@/apis/storefrontApi";
+import {getProductDetailsTitle} from "@/apis/productsApi";
+import {
+    getProductDetailsAction,
+    getRelatedProductsAction,
+    getStoreFrontProductPageAction,
+} from "@/actions/products";
+import {stripHtmlAndLimit} from "@/lib/utils";
 
-export async function generateMetadata({ params }: any) {
-  const { id } = await params;
+export async function generateMetadata({params}: any) {
+    const {id} = await params;
 
-  const headersList = await headers();
-  const protocol = headersList.get("x-forwarded-proto") || "http";
-  const host = headersList.get("host");
+    const headersList = await headers();
+    const protocol = headersList.get("x-forwarded-proto") || "http";
+    const host = headersList.get("host");
 
-  const fullUrl = `${protocol}://${host}/products/${id}`;
-  const store = await getStoreFrontSSR(fullUrl);
-  const product = await getProductDetailsTitle(fullUrl, id);
+    const fullUrl = `${protocol}://${host}/products/${id}`;
+    const store = await getStoreFrontSSR(fullUrl);
+    const product = await getProductDetailsTitle(fullUrl, id);
 
-  return {
-    title: product?.name && store?.settings?.title
-      ? `${product?.name} - ${store?.settings?.title}`
-      : store?.settings?.title,
+    return {
+        title:
+            product?.name && store?.settings?.title
+                ? `${product?.name} - ${store?.settings?.title}`
+                : store?.settings?.title,
 
-    description: stripHtmlAndLimit(
-      product?.short_description || product?.description,
-      150
-    ),
+        description: stripHtmlAndLimit(
+            product?.short_description || product?.description,
+            150,
+        ),
 
-    openGraph: {
-      title: product?.name || "",
-      description: stripHtmlAndLimit(
-        product?.short_description || product?.description,
-        150
-      ),
-      url: fullUrl,
-      images: [
-        {
-          url:
-            product?.image
+        openGraph: {
+            title: product?.name || "",
+            description: stripHtmlAndLimit(
+                product?.short_description || product?.description,
+                150,
+            ),
+            url: fullUrl,
+            images: [
+                {
+                    url: product?.image,
+                },
+            ],
+            type: "website",
         },
-      ],
-      type: "website",
-    },
-  };
+    };
 }
 
 interface PageProps {
-  params: Promise<{ id: string }>;
+    params: Promise<{id: string}>;
 }
 
-export default async function Page({ params }: PageProps) {
-  const { id } = await params;
-  const productData = await getProductDetails(id);
-  const relatedProductsData = await getRelatedProducts(id);
+export default async function Page({params}: PageProps) {
+    const {id} = await params;
 
-  return (
-    <ProductPageClient
-      initialProduct={productData}
-      initialRelatedProducts={relatedProductsData}
-    />
-  );
+    const [productData, relatedProductsData, storefrontProductData] =
+        await Promise.all([
+            getProductDetailsAction(id),
+            getRelatedProductsAction(id),
+            getStoreFrontProductPageAction(),
+        ]);
+
+    return (
+        <ProductPageClient
+            initialProduct={productData}
+            initialRelatedProducts={relatedProductsData}
+            initialStorefrontProduct={storefrontProductData}
+        />
+    );
 }

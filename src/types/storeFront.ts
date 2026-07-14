@@ -11,6 +11,8 @@ export interface StorefrontData {
     header: Header;
     footer: Footer;
     custom_html: CustomHtml;
+    facebook_pixel?: FacebookPixel;
+    google_tag_manager?: GoogleTagManager;
 }
 
 export interface Settings {
@@ -114,4 +116,19 @@ export interface FooterBlock {
 export interface CustomHtml {
     head: string | null;
     body: string | null;
+}
+
+export interface FacebookPixelItem {
+    pixel_id?: string;
+    test_event_code?: string;
+}
+
+export interface FacebookPixel {
+    enabled: boolean;
+    pixels?: FacebookPixelItem[];
+}
+
+export interface GoogleTagManager {
+    enabled: boolean;
+    gtm_id?: string;
 }

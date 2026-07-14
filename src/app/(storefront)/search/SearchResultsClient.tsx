@@ -22,6 +22,10 @@ export const SearchResultsClient: FC<SearchResultsClientProps> = ({
     const router = useRouter();
     const [page, setPage] = useState<number>(initialPage);
 
+    React.useEffect(() => {
+        setPage(initialPage);
+    }, [initialPage, query]);
+
     const {data, isLoading, error} = useGetProducts(page, 12, query, "", {
         initialData: page === initialPage ? initialSearchData : undefined,
     });

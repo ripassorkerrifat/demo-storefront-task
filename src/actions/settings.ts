@@ -12,3 +12,13 @@ export const getStorefrontHome = async () => {
         return null;
     }
 };
+
+export const getStorefrontSettings = async () => {
+    try {
+        const response = await API.get(`${API_ENDPOINTS.getStoreFront}`);
+        return response?.data?.result;
+    } catch (error) {
+        console.log(error);
+        return null;
+    }
+};

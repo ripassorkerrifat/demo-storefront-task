@@ -1,17 +1,22 @@
-import { getStoreFront } from '@/apis/storefrontApi';
-import { useQuery } from '@tanstack/react-query';
+"use client";
 
+import React, { createContext, useContext, ReactNode } from 'react';
 
-export const useStoreFront = (options = {}) => {
-    return useQuery({
-        queryKey: ["storefront"],
-        queryFn: async () => {  
-            const data = await getStoreFront();
-            sessionStorage.setItem('storefront', JSON.stringify(data));
-            return data;
-        },
-        staleTime: 1, 
-        retry: 1,
-        ...options
-    });
+const StorefrontContext = createContext<any>(null);
+
+export const StorefrontProvider: React.FC<{ children: ReactNode; storefront: any }> = ({ children, storefront }) => {
+    return (
+        <StorefrontContext.Provider value={storefront}>
+            {children}
+        </StorefrontContext.Provider>
+    );
+};
+
+export const useStoreFront = () => {
+    const data = useContext(StorefrontContext);
+    return {
+        data,
+        isLoading: !data,
+        error: null
+    };
 };

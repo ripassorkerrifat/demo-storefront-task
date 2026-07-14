@@ -29,8 +29,6 @@ export function ProductGrid({
     orderBy = "",
     products,
 }: ProductGridProps) {
-    console.log("features products", products);
-
     const allProducts = useMemo(() => {
         if (!products) return [];
 

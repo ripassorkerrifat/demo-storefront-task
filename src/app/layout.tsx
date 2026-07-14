@@ -108,7 +108,7 @@ export default async function RootLayout({
         {storefront?.custom_html?.body && (
           <CustomHtmlInjector html={storefront.custom_html.body} />
         )}
-        <Providers>
+        <Providers storefront={storefront}>
           <main className="flex-grow">
             {children}
           </main>
