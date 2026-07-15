@@ -39,7 +39,7 @@ import {useGetProducts} from "@/hooks/useProducts";
 import {Product} from "@/types/product";
 import {StorefrontData} from "@/types/storeFront";
 import {useRouter, useSearchParams, usePathname} from "next/navigation";
-import {searchProductsAction} from "@/actions/products";
+import {searchProducts} from "@/actions/products";
 
 export const getDisplayPrice = (product: Product): number => {
     if (product.product_type === "variable" && product.price_range) {

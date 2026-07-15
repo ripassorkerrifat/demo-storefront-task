@@ -20,18 +20,7 @@ interface SearchBarProps {
     isMobile?: boolean;
 }
 
-export interface Product {
-    id: string;
-    name: string;
-    price: number;
-    image?: string;
-    slug?: string;
-    skuId?: string;
-    description?: string;
-    variations?: Record<string, string>;
-    stock?: number;
-    category?: string;
-}
+import {Product} from "@/types/product";
 
 export const SearchBar: FC<SearchBarProps> = ({
     colors = {},
@@ -147,7 +136,7 @@ export const SearchBar: FC<SearchBarProps> = ({
                                         {product.image && (
                                             <div className="relative w-12 h-12 flex-shrink-0">
                                                 <Image
-                                                    src={product.image}
+                                                    src={product.image ?? undefined}
                                                     alt={product.name}
                                                     fill
                                                     className="object-cover rounded-md"

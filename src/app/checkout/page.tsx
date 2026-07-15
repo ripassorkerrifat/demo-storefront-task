@@ -1,9 +1,9 @@
 import CheckoutClient from "./CheckoutClient";
-import {getPaymentMethod} from "@/apis/paymentMethodApi";
+import {getPaymentMethods} from "@/actions/settings";
 
 export default async function CheckoutPage() {
     // Fetch payment methods on the server side
-    const paymentMethods = await getPaymentMethod();
+    const paymentMethods = await getPaymentMethods();
 
-    return <CheckoutClient initialPaymentMethods={paymentMethods || []} />;
+    return <CheckoutClient initialPaymentMethods={paymentMethods} />;
 }

@@ -10,7 +10,7 @@ import React, {
     useMemo,
 } from "react";
 import {useStoreFrontContext} from "@/context/useStoreFrontContext";
-import {validateCartAction} from "@/actions/products";
+import {validateCart} from "@/actions/products";
 
 export interface CartItem {
     id: string;
@@ -129,7 +129,7 @@ export function CartProvider({children}: {children: React.ReactNode}) {
                 new Set(itemsWithSlug.map((item) => item.slug).filter(Boolean)),
             ) as string[];
 
-            const validationResults = await validateCartAction(productSlugs);
+            const validationResults = await validateCart(productSlugs);
 
             if (isCancelled || !validationResults) {
                 return;

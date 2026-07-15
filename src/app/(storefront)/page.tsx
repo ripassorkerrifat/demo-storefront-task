@@ -19,7 +19,7 @@ export default async function Home() {
                 }>
                 <StorefrontWrapper
                     storefrontHomeData={storefrontHomeData}
-                    featuredProducts={featuredProducts}
+                    featuredProducts={featuredProducts || undefined}
                 />
             </Suspense>
         </main>

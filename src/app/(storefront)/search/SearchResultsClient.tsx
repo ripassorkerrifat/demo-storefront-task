@@ -6,7 +6,7 @@ import {Loader2} from "lucide-react";
 import {Button} from "@/components/ui/button";
 import {ProductCard} from "@/components/products/ProductCard";
 import {useGetProducts} from "@/hooks/useProducts";
-import {Product} from "@/components/SearchBar";
+import {Product} from "@/types/product";
 
 interface SearchResultsClientProps {
     initialSearchData: any;

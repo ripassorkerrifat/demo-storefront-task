@@ -1,6 +1,6 @@
-import { getBrands } from "@/apis/brandApi";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-
+import {getBrands} from "@/apis/brandApi";
+import {buildGetNextPageParam} from "@/lib/queryUtils";
+import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 
 type BrandQueryParams = {
     slug: string;
@@ -10,8 +10,7 @@ type BrandQueryParams = {
     sort_by?: string;
 };
 
-export const useGetBrands = (params: BrandQueryParams, options = {}
-) => {
+export const useGetBrands = (params: BrandQueryParams, options = {}) => {
     return useQuery({
         queryKey: ["brands", params],
         queryFn: () => getBrands(params),
@@ -21,29 +20,15 @@ export const useGetBrands = (params: BrandQueryParams, options = {}
 
 export const useInfiniteBrands = (
     params: Omit<BrandQueryParams, "page">,
-    options = {}
+    options = {},
 ) => {
     const perPage = params.per_page ?? 12;
 
     return useInfiniteQuery({
         queryKey: ["brands", "infinite", params],
-        queryFn: ({ pageParam = 1 }) =>
-            getBrands({ ...params, page: pageParam as number }),
-        getNextPageParam: (lastPage, allPages) => {
-            const currentPage = lastPage?.meta?.current_page;
-            const lastPageNumber = lastPage?.meta?.last_page;
-
-            if (typeof currentPage === "number" && typeof lastPageNumber === "number") {
-                return currentPage < lastPageNumber ? currentPage + 1 : undefined;
-            }
-
-            const lastPageDataLength = lastPage?.data?.length ?? 0;
-            if (lastPageDataLength < perPage) {
-                return undefined;
-            }
-
-            return allPages.length + 1;
-        },
+        queryFn: ({pageParam = 1}) =>
+            getBrands({...params, page: pageParam as number}),
+        getNextPageParam: buildGetNextPageParam(perPage),
         initialPageParam: 1,
         ...options,
     });

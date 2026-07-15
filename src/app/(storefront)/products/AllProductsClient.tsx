@@ -5,6 +5,7 @@ import {Product} from "@/types/product";
 import {ProductCard} from "@/components/products/ProductCard";
 import {resolveProductInStock} from "@/lib/productStock";
 import {useInfiniteProducts} from "@/hooks/useProducts";
+import {DEFAULT_PAGE_SIZE} from "@/core/constants";
 
 interface AllProductsClientProps {
     initialProductsData: any;
@@ -52,7 +53,7 @@ export default function AllProductsClient({
     );
 
     const isInfiniteMode = !limit || limit === 0;
-    const pageSize = isInfiniteMode ? 6 : limit || 6;
+    const pageSize = isInfiniteMode ? DEFAULT_PAGE_SIZE : limit || DEFAULT_PAGE_SIZE;
 
     const {
         data,
@@ -62,13 +63,15 @@ export default function AllProductsClient({
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteProducts(pageSize, categoryFilter || "", selectedSort, {
-        initialData: initialProductsData
-            ? {
-                  pages: [initialProductsData],
-                  pageParams: [1],
-              }
-            : undefined,
+        initialData:
+            initialProductsData && selectedSort === (initialSort || "latest")
+                ? {
+                      pages: [initialProductsData],
+                      pageParams: [1],
+                  }
+                : undefined,
     });
+
 
     useEffect(() => {
         setIsLastPage(false);
@@ -91,64 +94,8 @@ export default function AllProductsClient({
             }
         }
 
-        switch (selectedSort) {
-            case "oldest":
-                return unique.sort((a, b) => {
-                    const dateA = a?.created_at
-                        ? new Date(a?.created_at).getTime()
-                        : 0;
-                    const dateB = b?.created_at
-                        ? new Date(b?.created_at).getTime()
-                        : 0;
-                    return dateA - dateB;
-                });
-            case "newest":
-                return unique.sort((a, b) => {
-                    const dateA = a?.created_at
-                        ? new Date(a?.created_at).getTime()
-                        : 0;
-                    const dateB = b?.created_at
-                        ? new Date(b?.created_at).getTime()
-                        : 0;
-                    return dateB - dateA;
-                });
-            case "random":
-                return [...unique].sort(() => Math.random() - 0.5);
-            case "price_low_to_high":
-                return unique.sort(
-                    (a, b) => getDisplayPrice(a) - getDisplayPrice(b),
-                );
-            case "price_high_to_low":
-                return unique.sort(
-                    (a, b) => getDisplayPrice(b) - getDisplayPrice(a),
-                );
-            case "best_selling":
-                return unique.sort((a, b) => {
-                    const salesA = (a as any)?.total_sales || 0;
-                    const salesB = (b as any)?.total_sales || 0;
-                    if (salesA !== salesB) {
-                        return salesB - salesA;
-                    }
-                    const dateA = a?.created_at
-                        ? new Date(a?.created_at).getTime()
-                        : 0;
-                    const dateB = b?.created_at
-                        ? new Date(b?.created_at).getTime()
-                        : 0;
-                    return dateB - dateA;
-                });
-            default:
-                return unique.sort((a, b) => {
-                    const dateA = a?.created_at
-                        ? new Date(a?.created_at).getTime()
-                        : 0;
-                    const dateB = b?.created_at
-                        ? new Date(b?.created_at).getTime()
-                        : 0;
-                    return dateB - dateA;
-                });
-        }
-    }, [data, selectedSort]);
+        return unique;
+    }, [data]);
 
     const displayedProducts = useMemo(() => {
         if (isInfiniteMode) {
@@ -157,25 +104,39 @@ export default function AllProductsClient({
         return allProducts.slice(0, limit!);
     }, [allProducts, isInfiniteMode, limit]);
 
+    const mappedProductsCache = useRef<Record<string, any>>({});
+
     const mappedProducts = useMemo(() => {
-        return displayedProducts.map((product) => ({
-            id: product?.id,
-            name: product?.name,
-            slug: product?.slug,
-            price: getDisplayPrice(product),
-            image_thumbnail: product?.image_thumbnail ?? product?.image ?? "",
-            image: product?.image ?? product?.image_thumbnail ?? "",
-            description:
-                product?.short_description || product?.description || "",
-            productType: product?.product_type,
-            discount_price: (product as any)?.discount_price ?? null,
-            priceRange: product?.price_range,
-            discount_price_range:
-                (product as any)?.discount_price_range ?? null,
-            skus: product?.skus,
-            inStock: isProductInStock(product),
-            allowOutOfStockOrders: product?.allow_out_of_stock_orders,
-        }));
+        return displayedProducts.map((product) => {
+            if (!product?.id) return product;
+
+            // Reuse exact same object reference if it was already mapped to prevent re-renders
+            if (mappedProductsCache.current[product.id]) {
+                return mappedProductsCache.current[product.id];
+            }
+
+            const mapped = {
+                id: product?.id,
+                name: product?.name,
+                slug: product?.slug,
+                price: getDisplayPrice(product),
+                image_thumbnail: product?.image_thumbnail ?? product?.image ?? "",
+                image: product?.image ?? product?.image_thumbnail ?? "",
+                description:
+                    product?.short_description || product?.description || "",
+                productType: product?.product_type,
+                discount_price: (product as any)?.discount_price ?? null,
+                priceRange: product?.price_range,
+                discount_price_range:
+                    (product as any)?.discount_price_range ?? null,
+                skus: product?.skus,
+                inStock: isProductInStock(product),
+                allowOutOfStockOrders: product?.allow_out_of_stock_orders,
+            };
+
+            mappedProductsCache.current[product.id] = mapped;
+            return mapped;
+        });
     }, [displayedProducts]);
 
     const filteredProducts = useMemo(() => {
@@ -184,6 +145,11 @@ export default function AllProductsClient({
             p.name.toLowerCase().includes(categoryFilter.toLowerCase()),
         );
     }, [mappedProducts, categoryFilter]);
+
+    // Clear mapping cache when query parameters (like sort or search) change to prevent stale data memory
+    useEffect(() => {
+        mappedProductsCache.current = {};
+    }, [selectedSort, categoryFilter]);
 
     useEffect(() => {
         if (data && data?.pages.length > 0 && isInfiniteMode) {
@@ -332,8 +298,27 @@ export default function AllProductsClient({
             </div>
 
             <div className="container mx-auto px-4 py-8">
-                {filteredProducts.length > 0 ? (
+                {/* 1. Show skeleton grid when changing sorts / loading page 1 of new parameters */}
+                {isLoading && selectedSort !== (initialSort || "latest") ? (
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        {[...Array(8)].map((_, i) => (
+                            <div
+                                key={i}
+                                className="bg-white rounded-[10px] overflow-hidden border border-[#0000001A] shadow-sm animate-pulse flex flex-col h-full">
+                                <div className="aspect-square bg-gray-200" />
+                                <div className="p-3 flex flex-col items-center text-center flex-grow space-y-2">
+                                    <div className="h-4 bg-gray-200 rounded w-3/4" />
+                                    <div className="h-4 bg-gray-200 rounded w-1/2 mt-auto" />
+                                </div>
+                                <div className="p-4 pt-0">
+                                    <div className="h-[38px] bg-gray-200 rounded-[9px] w-full" />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : filteredProducts.length > 0 ? (
                     <>
+                        {/* 2. Show the active product list */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                             {filteredProducts.map((product) => (
                                 <ProductCard
@@ -343,12 +328,26 @@ export default function AllProductsClient({
                             ))}
                         </div>
 
+                        {/* 3. Infinite scroll triggers and loaders */}
                         {isInfiniteMode && !isLastPage && (
-                            <div
-                                ref={loaderRef}
-                                className="mt-10 flex justify-center items-center py-8">
+                            <div ref={loaderRef} className="mt-8">
                                 {isFetchingNextPage && (
-                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-black"></div>
+                                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+                                        {[...Array(4)].map((_, i) => (
+                                            <div
+                                                key={i}
+                                                className="bg-white rounded-[10px] overflow-hidden border border-[#0000001A] shadow-sm flex flex-col h-full">
+                                                <div className="aspect-square bg-gray-200" />
+                                                <div className="p-3 flex flex-col items-center text-center flex-grow space-y-2">
+                                                    <div className="h-4 bg-gray-200 rounded w-3/4" />
+                                                    <div className="h-4 bg-gray-200 rounded w-1/2 mt-auto" />
+                                                </div>
+                                                <div className="p-4 pt-0">
+                                                    <div className="h-[38px] bg-gray-200 rounded-[9px] w-full" />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
                                 )}
                             </div>
                         )}
@@ -374,6 +373,7 @@ export default function AllProductsClient({
                             )}
                     </>
                 ) : (
+                    /* 4. No products found state */
                     <div className="text-center py-20">
                         <p className="text-gray-500 text-lg">
                             No products found

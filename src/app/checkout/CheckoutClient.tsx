@@ -3,48 +3,29 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ShoppingBag, FileText, CheckCircle2, X, Trash2, Minus, Plus } from 'lucide-react';
-import { IoBagOutline } from 'react-icons/io5';
+import { FileText } from 'lucide-react';
 import { useCart } from '@/components/cart/CartContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import NextLink from 'next/link';
 import { useStoreFrontContext } from '@/context/useStoreFrontContext';
 import { useGetShippingMethod } from '@/hooks/useShippingMethod';
-
+import { ShippingMethod, PaymentMethod } from '@/types/checkout';
 import { useCheckout } from '@/hooks/useCheckOut';
 import { initCustomerData, trackInitiateCheckout, trackPurchase } from '@/lib/facebookPixel';
 import { trackInitiateCheckoutDataLayer, trackPurchaseDataLayer } from '@/lib/googleTagManager';
 import { useCreateIncompleteOrder } from '@/hooks/useIncompleteOrder';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useDeviceOrderProtection } from '@/hooks/useDeviceOrderProtection';
-
-
-interface ShippingMethod {
-  id: string;
-  name: string;
-  description: string | null;
-  type: string;
-  charge: number;
-  is_active: boolean;
-  require_type?: string;
-  require_value?: number;
-}
-
-interface PaymentMethod {
-  id: string;
-  name: string;
-  description: string | null;
-  is_active: boolean;
-}
+import { OrderSuccessView } from './components/OrderSuccessView';
+import { CartDrawer } from './components/CartDrawer';
 
 interface CheckoutClientProps {
-  initialPaymentMethods: any;
+  initialPaymentMethods: { data: PaymentMethod[] } | null | undefined;
 }
 
 export default function CheckoutClient({ initialPaymentMethods }: CheckoutClientProps) {
@@ -140,7 +121,8 @@ export default function CheckoutClient({ initialPaymentMethods }: CheckoutClient
     if (activePaymentMethods.length > 0 && !selectedPaymentMethodId) {
       setSelectedPaymentMethodId(activePaymentMethods[0].id);
     }
-  }, [activePaymentMethods]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePaymentMethods, selectedPaymentMethodId]);
 
   useEffect(() => {
     if (activeShippingMethods.length > 0 && !selectedShippingMethodId) {
@@ -150,7 +132,8 @@ export default function CheckoutClient({ initialPaymentMethods }: CheckoutClient
       );
       setSelectedShippingMethodId(insideDhaka?.id || activeShippingMethods[0].id);
     }
-  }, [activeShippingMethods]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeShippingMethods, selectedShippingMethodId]);
 
   useEffect(() => {
     if (isInitialLoad && hasMounted) {
@@ -537,110 +520,17 @@ export default function CheckoutClient({ initialPaymentMethods }: CheckoutClient
     return null;
   };
 
-  const CartTrigger = () => (
-    <Button
-      variant="default"
-      size="icon"
-      onClick={() => setIsDrawerOpen(true)}
-      className="relative text-black group"
-      style={{
-        color: colors?.primary,
-        backgroundColor: colors?.background || '#ffffff'
-      }}
-    >
-      <IoBagOutline className="w-5 h-5" />
-      {hasMounted && cartCount > 0 && (
-        <span
-          style={{
-            color: '#ffffff',
-            backgroundColor: colors?.primary || '#FF4D00'
-          }}
-          className="absolute top-1 right-1 text-[9px] w-4 h-4 flex items-center justify-center rounded-full font-bold border-2 border-white"
-        >
-          {cartCount > 99 ? '99+' : cartCount}
-        </span>
-      )}
-    </Button>
-  );
 
   if (isConfirmed) {
     return (
-      <div className="min-h-screen bg-white">
-        <header className="fixed top-0 left-0 right-0 z-50">
-          <nav className="bg-white border-b border-border h-20 flex items-center">
-            <div className="container mx-auto px-4 flex items-center justify-between">
-              <NextLink href="/" className="flex items-center gap-2 flex-shrink-0">
-                {headerSettings?.logo ? (
-                  <Image
-                    src={headerSettings.logo}
-                    alt={storefront?.settings?.title || 'Logo'}
-                    priority
-                    width={120}
-                    height={40}
-                    className="object-contain"
-                  />
-                ) : (
-                  <span className="text-xl font-bold" style={{ color: colors?.primary || '#000000' }}>
-                    {storefront?.settings?.title || 'Store'}
-                  </span>
-                )}
-              </NextLink>
-            </div>
-          </nav>
-        </header>
-
-        <main className="container mx-auto px-4 py-16 flex flex-col items-center mt-20">
-          <div className="mb-10 text-center">
-            <div className="w-16 h-16 bg-[#F0FDF4] rounded-full flex items-center justify-center mx-auto mb-6">
-              <div className="relative">
-                <ShoppingBag className="w-8 h-8 text-[#16A34A]" />
-                <CheckCircle2 className="w-4 h-4 text-[#16A34A] absolute -bottom-1 -right-1 fill-white" />
-              </div>
-            </div>
-            <h1 className="text-3xl font-bold text-black mb-4">Your order is confirmed</h1>
-            <div className="text-[13px] text-gray-400 max-w-md mx-auto leading-relaxed">
-              Standard orders are typically processed within 5 business days.<br />
-              Expedited orders are processed within 1 business day.
-            </div>
-          </div>
-
-          <div className="w-full max-w-2xl border border-gray-100 rounded-xl overflow-hidden shadow-sm bg-white">
-            <div className="p-6 border-b border-gray-100">
-              <h2 className="font-bold text-[16px]">Delivery To:</h2>
-            </div>
-            <div className="divide-y divide-gray-100">
-              <div className="grid grid-cols-3 p-5">
-                <span className="text-[14px] text-gray-500">Full Name</span>
-                <span className="col-span-2 text-[14px] font-bold text-right sm:text-left">{formData.fullName}</span>
-              </div>
-              <div className="grid grid-cols-3 p-5">
-                <span className="text-[14px] text-gray-500">Mobile Number</span>
-                <span className="col-span-2 text-[14px] font-bold text-right sm:text-left">{formData.mobile}</span>
-              </div>
-              <div className="grid grid-cols-3 p-5">
-                <span className="text-[14px] text-gray-500">Full Address</span>
-                <span className="col-span-2 text-[14px] font-bold text-right sm:text-left leading-relaxed">
-                  {formData.address}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 p-5">
-                <span className="text-[14px] text-gray-500">Invoice Number</span>
-                <span className="col-span-2 text-[14px] font-bold text-right sm:text-left">{invoiceNo}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-12">
-            <Button
-              variant="default"
-              asChild
-              className="bg-[#1A1A1A] hover:bg-black text-white px-10 py-7 text-xs font-bold uppercase tracking-widest rounded-none"
-            >
-              <Link href="/">CONTINUE SHOPPING</Link>
-            </Button>
-          </div>
-        </main>
-      </div>
+      <OrderSuccessView
+        order={{ id: orderId, invoiceNo, formData }}
+        branding={{
+          logo: headerSettings?.logo,
+          title: storefront?.settings?.title,
+          primaryColor: colors?.primary,
+        }}
+      />
     );
   }
 
@@ -708,122 +598,19 @@ export default function CheckoutClient({ initialPaymentMethods }: CheckoutClient
             </NextLink>
 
             <div className="flex items-center gap-2">
-              <Sheet modal={false} open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
-                <SheetTrigger asChild>
-                  <CartTrigger />
-                </SheetTrigger>
-                <SheetContent
-                  className="w-[85%] sm:w-full p-0 flex flex-col gap-0 border-none shadow-2xl"
-                  style={{ backgroundColor: colors?.background || '#ffffff' }}
-                >
-                  <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b">
-                    <SheetTitle className="text-2xl font-bold">Cart</SheetTitle>
-                    <Button
-                      variant="default"
-                      type='button'
-                      size="icon"
-                      onClick={() => setIsDrawerOpen(false)}
-                      className="h-8 w-8 rounded-full"
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
-                  </div>
-
-                  <div className="flex-grow overflow-y-auto px-6 divide-y">
-                    {cart.length === 0 ? (
-                      <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-4 py-20">
-                        <ShoppingBag className="w-16 h-16 opacity-20" />
-                        <p className="text-sm font-medium">Your bag is empty</p>
-                      </div>
-                    ) : (
-                      cart.map((item) => (
-                        <div key={`${item?.id}-${item.skuId || ''}`} className="py-6 flex gap-4 relative group">
-                          <div className="w-20 h-20 bg-gray-50 flex-shrink-0 border rounded-lg overflow-hidden relative">
-                            {item.image ? (
-                              <Image
-                                src={item?.image}
-                                alt={item?.name}
-                                fill
-                                className="object-cover"
-                                onError={(e) => {
-                                  const target = e.target as HTMLImageElement;
-                                  target.style.display = 'none';
-                                  if (target.parentElement) {
-                                    const fallback = document.createElement('div');
-                                    fallback.className = 'flex items-center justify-center h-full bg-gray-100';
-                                    fallback.innerHTML = '<span className="text-gray-400 text-xs">No Image</span>';
-                                    target.parentElement.appendChild(fallback);
-                                  }
-                                }}
-                              />
-                            ) : (
-                              <div className="flex items-center justify-center h-full bg-gray-100">
-                                <span className="text-gray-400 text-xs">No Image</span>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex-grow space-y-1">
-                            <div className="flex justify-between items-start">
-                              <div>
-                                <h3 className="font-bold text-[14px] leading-tight pr-8">{item?.name}</h3>
-                                {item.variations && Object.keys(item.variations).length > 0 && (
-                                  <p className="text-xs text-gray-500 mt-1">
-                                    {Object.entries(item.variations).map(([key, value]) => (
-                                      <span key={key}>{key}: {value} </span>
-                                    ))}
-                                  </p>
-                                )}
-                              </div>
-                              <button
-                                style={{ color: colors?.primary }}
-                                onClick={() => removeFromCart(item.id, item.skuId)}
-                                className="text-gray-300 hover:text-red-500 transition-colors"
-                                aria-label="Remove item"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm">{currencySymbol}{item.price.toLocaleString()}</span>
-                            </div>
-
-                            <div className="pt-2">
-                              <div className="inline-flex items-center border border-gray-200 rounded-sm overflow-hidden">
-                                <button
-                                  onClick={() => updateQuantity(item.id, -1, item.skuId)}
-                                  className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50"
-                                  aria-label="Decrease quantity"
-                                >
-                                  <Minus className="w-3 h-3" />
-                                </button>
-                                <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
-                                <button
-                                  onClick={() => updateQuantity(item.id, 1, item.skuId)}
-                                  className="w-8 h-8 flex items-center justify-center text-gray-500 hover:bg-gray-50"
-                                  aria-label="Increase quantity"
-                                >
-                                  <Plus className="w-3 h-3" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {cart.length > 0 && (
-                    <div className="p-6 space-y-6 border-t">
-                      <div className="flex justify-between items-center pt-1">
-                        <span className="text-lg font-bold">Total</span>
-                        <span className="text-lg font-bold">{currencySymbol}{finalTotal.toLocaleString()}</span>
-                      </div>
-                    </div>
-                  )}
-                </SheetContent>
-              </Sheet>
+              <CartDrawer
+                isOpen={isDrawerOpen}
+                onOpenChange={setIsDrawerOpen}
+                cart={cart}
+                cartCount={cartCount}
+                hasMounted={hasMounted}
+                finalTotal={finalTotal}
+                currencySymbol={currencySymbol}
+                primaryColor={colors?.primary}
+                backgroundColor={colors?.background}
+                onRemove={removeFromCart}
+                onUpdateQuantity={updateQuantity}
+              />
             </div>
           </div>
         </nav>

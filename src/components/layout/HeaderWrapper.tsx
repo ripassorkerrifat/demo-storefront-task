@@ -1,6 +1,6 @@
 import {getStorefrontSettings} from "@/actions/settings";
 import {Header} from "@/components/layout/Header";
-import {searchProductsAction} from "@/actions/products";
+import {searchProducts} from "@/actions/products";
 
 /**
  * HeaderWrapper — Server Component
@@ -16,7 +16,7 @@ export default async function HeaderWrapper() {
 
     const handleSearch = async (query: string) => {
         "use server";
-        return await searchProductsAction(query);
+        return await searchProducts(query);
     };
 
     return <Header storefront={storefront} onSearch={handleSearch} />;

@@ -13,49 +13,42 @@ import {trackAddToCart} from "@/lib/facebookPixel";
 import {trackAddToCartDataLayer} from "@/lib/googleTagManager";
 import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {resolveProductInStock} from "@/lib/productStock";
+import {Product} from "@/types/product";
 
-interface ProductCardProps {
-    product: {
-        id: string;
-        name: string;
-        slug: string;
-        price: number;
-        discount_price?: number | null;
-        oldPrice?: number;
-        discount?: string;
-        image_thumbnail: string;
-        image: string;
-        description?: string;
-        category?: string;
-        productType?: "single" | "variable";
-        priceRange?: {min: number; max: number};
-        skus?: Array<{
-            id: string;
-            sku: string;
-            price: number;
-            allow_out_of_stock_orders?: boolean;
-            total_stock_quantity?: number;
-            parent_id?: string | null;
-        }>;
+// Extended type for ProductCard — uses Partial<Product> since data comes from
+// multiple sources (ProductGrid maps custom shapes, pages pass full Product).
+type ProductCardItem = Partial<Product> & {
+    id: string;
+    name: string;
+    slug: string;
+    price: number;
+    image_thumbnail: string | null;
+    image: string | null;
+    oldPrice?: number;
+    discount?: string;
+    category?: string;
+    productType?: "single" | "variable";
+    priceRange?: {min: number; max: number};
+    inStock?: boolean;
+    parent?: {
         allow_out_of_stock_orders?: boolean;
         total_stock_quantity?: number;
-        discount_price_range?: {min: number; max: number} | null;
-        parent?: {
+        skus?: Array<{
+            id: string;
             allow_out_of_stock_orders?: boolean;
             total_stock_quantity?: number;
-            skus?: Array<{
-                id: string;
-                allow_out_of_stock_orders?: boolean;
-                total_stock_quantity?: number;
-            }>;
-        } | null;
-        inStock?: boolean;
-    };
+        }>;
+    } | null;
+};
+
+interface ProductCardProps {
+    product: ProductCardItem;
 }
 
-export const ProductCard: FC<ProductCardProps> = ({product}) => {
+export const ProductCard: FC<ProductCardProps> = React.memo(({product}) => {
     const {addToCart, setIsDrawerOpen} = useCart();
     const [isAdded, setIsAdded] = useState(false);
+    const [imageError, setImageError] = useState(false);
     const pathname = usePathname();
     const router = useRouter();
     const {data: storefront} = useStoreFrontContext();
@@ -190,7 +183,7 @@ export const ProductCard: FC<ProductCardProps> = ({product}) => {
             slug: product?.slug,
             name: product?.name,
             price: effectivePrice,
-            image: product?.image_thumbnail,
+            image: product?.image_thumbnail ?? undefined,
             quantity: 1,
         });
         setIsAdded(true);
@@ -243,24 +236,14 @@ export const ProductCard: FC<ProductCardProps> = ({product}) => {
                 href={`/products/${product.slug}`}
                 className="flex flex-col flex-grow">
                 <div className="relative aspect-square bg-gray-50 overflow-hidden">
-                    {getProductImage() ? (
+                    {getProductImage() && !imageError ? (
                         <Image
                             src={getProductImage()}
                             alt={product.name}
                             fill
                             sizes="(max-width: 768px) 50vw, (max-width: 1200px) 25vw, 300px"
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            onError={(e) => {
-                                const target = e.target as HTMLImageElement;
-                                target.style.display = "none";
-                                if (target.parentElement) {
-                                    const fallback =
-                                        document.createElement("div");
-                                    fallback.className =
-                                        "flex items-center justify-center h-full bg-gray-100";
-                                    target.parentElement.appendChild(fallback);
-                                }
-                            }}
+                            onError={() => setImageError(true)}
                         />
                     ) : (
                         <div className="flex items-center justify-center h-full bg-gray-100">
@@ -362,4 +345,5 @@ export const ProductCard: FC<ProductCardProps> = ({product}) => {
             </div>
         </div>
     );
-};
+});
+ProductCard.displayName = "ProductCard";

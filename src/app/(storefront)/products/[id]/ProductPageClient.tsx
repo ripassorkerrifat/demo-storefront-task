@@ -17,7 +17,7 @@ import {ProductCard} from "@/components/products/ProductCard";
 
 import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {trackAddToCart, trackViewContent} from "@/lib/facebookPixel";
-import {Product} from "@/types/product";
+import {Product, ProductDetail} from "@/types/product";
 import {resolveProductInStock} from "@/lib/productStock";
 import {FaWhatsapp} from "react-icons/fa6";
 import {
@@ -45,10 +45,28 @@ const normalizeVariationName = (variationName: string): string => {
     );
 };
 
+// Storefront-level product config returned by the storefront product endpoint
+// (separate from the catalog Product — contains button labels, colors, sections)
+interface StorefrontProductConfig {
+    settings?: {
+        cart_button?: { label?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
+        buy_now_button?: { label?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
+        whatsapp_button?: { label?: string; number?: string; enabled?: boolean };
+        call_button?: { label?: string; number?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
+    };
+    sections?: Array<{
+        id?: string;
+        type?: string;
+        enabled?: boolean;
+        settings?: { title?: string; [key: string]: unknown };
+        [key: string]: unknown;
+    }>;
+}
+
 interface ProductPageClientProps {
-    initialProduct?: any;
-    initialRelatedProducts?: any;
-    initialStorefrontProduct?: any;
+    initialProduct?: ProductDetail;
+    initialRelatedProducts?: ProductDetail[];
+    initialStorefrontProduct?: StorefrontProductConfig;
 }
 
 export default function ProductPageClient({
@@ -178,27 +196,28 @@ export default function ProductPageClient({
     }, [productItem]);
 
     const relatedProducts = useMemo(() => {
-        if (!relatedProductsData) return [];
+        const rawRelated = relatedProductsData as any;
+        if (!rawRelated) return [];
 
         let productsArray: any[] = [];
 
-        if (Array.isArray(relatedProductsData)) {
-            productsArray = relatedProductsData;
+        if (Array.isArray(rawRelated)) {
+            productsArray = rawRelated;
         } else if (
-            relatedProductsData.data &&
-            Array.isArray(relatedProductsData.data)
+            rawRelated.data &&
+            Array.isArray(rawRelated.data)
         ) {
-            productsArray = relatedProductsData.data;
+            productsArray = rawRelated.data;
         } else if (
-            relatedProductsData.products &&
-            Array.isArray(relatedProductsData.products)
+            rawRelated.products &&
+            Array.isArray(rawRelated.products)
         ) {
-            productsArray = relatedProductsData.products;
+            productsArray = rawRelated.products;
         }
 
         let limitedProducts = productsArray;
         if (relatedProductsSection?.settings?.limit) {
-            const limit = parseInt(relatedProductsSection.settings.limit, 10);
+            const limit = parseInt(String(relatedProductsSection.settings.limit), 10);
             if (!isNaN(limit) && limit > 0) {
                 limitedProducts = productsArray.slice(0, limit);
             }

@@ -52,7 +52,6 @@ export default function DynamicPageClient({
     storefront,
     header,
 }: DynamicPageClientProps) {
-    console.log(storefront);
     const router = useRouter();
     const {slug} = useParams();
     const pageSlug = slug as string;

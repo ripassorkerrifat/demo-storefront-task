@@ -3,9 +3,9 @@ import {headers} from "next/headers";
 import {getStoreFrontSSR} from "@/apis/storefrontApi";
 import {getProductDetailsTitle} from "@/apis/productsApi";
 import {
-    getProductDetailsAction,
-    getRelatedProductsAction,
-    getStoreFrontProductPageAction,
+    getProductDetails,
+    getRelatedProducts,
+    getStorefrontProductPage,
 } from "@/actions/products";
 import {stripHtmlAndLimit} from "@/lib/utils";
 
@@ -57,16 +57,16 @@ export default async function Page({params}: PageProps) {
 
     const [productData, relatedProductsData, storefrontProductData] =
         await Promise.all([
-            getProductDetailsAction(id),
-            getRelatedProductsAction(id),
-            getStoreFrontProductPageAction(),
+            getProductDetails(id),
+            getRelatedProducts(id),
+            getStorefrontProductPage(),
         ]);
 
     return (
         <ProductPageClient
-            initialProduct={productData}
-            initialRelatedProducts={relatedProductsData}
-            initialStorefrontProduct={storefrontProductData}
+            initialProduct={productData || undefined}
+            initialRelatedProducts={relatedProductsData || undefined}
+            initialStorefrontProduct={storefrontProductData || undefined}
         />
     );
 }

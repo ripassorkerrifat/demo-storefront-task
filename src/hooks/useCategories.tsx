@@ -1,6 +1,6 @@
-import { getCategories } from "@/apis/categoriesApi"
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-
+import {getCategories} from "@/apis/categoriesApi";
+import {buildGetNextPageParam} from "@/lib/queryUtils";
+import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 
 type CategoryQueryParams = {
     slug: string;
@@ -10,7 +10,9 @@ type CategoryQueryParams = {
     sort_by?: string;
 };
 
-export const useGetCategories = (params: CategoryQueryParams, options = {}
+export const useGetCategories = (
+    params: CategoryQueryParams,
+    options = {},
 ) => {
     return useQuery({
         queryKey: ["categories", params],
@@ -21,29 +23,15 @@ export const useGetCategories = (params: CategoryQueryParams, options = {}
 
 export const useInfiniteCategories = (
     params: Omit<CategoryQueryParams, "page">,
-    options = {}
+    options = {},
 ) => {
     const perPage = params.per_page ?? 12;
 
     return useInfiniteQuery({
         queryKey: ["categories", "infinite", params],
-        queryFn: ({ pageParam = 1 }) =>
-            getCategories({ ...params, page: pageParam as number }),
-        getNextPageParam: (lastPage, allPages) => {
-            const currentPage = lastPage?.meta?.current_page;
-            const lastPageNumber = lastPage?.meta?.last_page;
-
-            if (typeof currentPage === "number" && typeof lastPageNumber === "number") {
-                return currentPage < lastPageNumber ? currentPage + 1 : undefined;
-            }
-
-            const lastPageDataLength = lastPage?.data?.length ?? 0;
-            if (lastPageDataLength < perPage) {
-                return undefined;
-            }
-
-            return allPages.length + 1;
-        },
+        queryFn: ({pageParam = 1}) =>
+            getCategories({...params, page: pageParam as number}),
+        getNextPageParam: buildGetNextPageParam(perPage),
         initialPageParam: 1,
         ...options,
     });
