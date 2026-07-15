@@ -1,6 +1,6 @@
 "use client";
 
-import {useStoreFront} from "@/hooks/useStoreFront";
+import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {useMemo, useEffect, useRef, useCallback, useState} from "react";
 import {useInfiniteCategories} from "@/hooks/useCategories";
 import {ProductCard} from "@/components/products/ProductCard";
@@ -14,7 +14,7 @@ export default function CategoryPageClient({
     initialCategoryData,
     categorySlug,
 }: CategoryPageClientProps) {
-    const {data: storefront} = useStoreFront();
+    const {data: storefront} = useStoreFrontContext();
     const loaderRef = useRef<HTMLDivElement | null>(null);
     const observerRef = useRef<IntersectionObserver | null>(null);
     const [isLastPage, setIsLastPage] = useState(false);

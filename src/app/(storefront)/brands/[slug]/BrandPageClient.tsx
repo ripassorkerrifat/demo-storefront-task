@@ -1,6 +1,6 @@
 "use client";
 
-import {useStoreFront} from "@/hooks/useStoreFront";
+import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {useMemo, useEffect, useRef, useCallback, useState} from "react";
 import {ProductCard} from "@/components/products/ProductCard";
 import {useInfiniteBrands} from "@/hooks/useBrand";
@@ -14,7 +14,7 @@ export default function BrandPageClient({
     initialBrandData,
     brandSlug,
 }: BrandPageClientProps) {
-    const {data: storefront} = useStoreFront();
+    const {data: storefront} = useStoreFrontContext();
     const loaderRef = useRef<HTMLDivElement | null>(null);
     const observerRef = useRef<IntersectionObserver | null>(null);
     const [isLastPage, setIsLastPage] = useState(false);

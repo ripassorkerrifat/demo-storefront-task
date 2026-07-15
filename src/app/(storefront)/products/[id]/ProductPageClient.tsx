@@ -3,15 +3,7 @@
 import React, {useState, useEffect, useMemo, useRef, useCallback} from "react";
 import Link from "next/link";
 import {useParams, usePathname, useRouter} from "next/navigation";
-import {
-    ChevronRight,
-    ShoppingBag,
-    Minus,
-    Plus,
-    ZoomIn,
-    ChevronLeft,
-} from "lucide-react";
-import {Button} from "@/components/ui/button";
+import {ChevronRight, ChevronLeft} from "lucide-react";
 import {useCart} from "@/components/cart/CartContext";
 import {cn} from "@/lib/utils";
 import {
@@ -23,7 +15,7 @@ import {
 import {useGetProductDetails, useGetRelatedProducts} from "@/hooks/useProducts";
 import {ProductCard} from "@/components/products/ProductCard";
 
-import {useStoreFront} from "@/hooks/useStoreFront";
+import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {trackAddToCart, trackViewContent} from "@/lib/facebookPixel";
 import {Product} from "@/types/product";
 import {resolveProductInStock} from "@/lib/productStock";
@@ -33,120 +25,11 @@ import {
     trackViewContentDataLayer,
 } from "@/lib/googleTagManager";
 
-interface VariationOption {
-    id: string;
-    value: string;
-    variation: {
-        id: string;
-        name: string;
-    };
-}
-interface Sku {
-    id: string;
-    sku: string;
-    price: number;
-    discount_price?: number | null;
-    total_stock_quantity?: number | null;
-    parent_id?: string | null;
-    purchase_price: number;
-    profit: number;
-    margin: number;
-    allow_out_of_stock_orders: boolean;
-    variation_options: VariationOption[];
-}
-interface ParentSku {
-    id: string;
-    allow_out_of_stock_orders?: boolean;
-    total_stock_quantity?: number | null;
-}
-interface ProductDetails {
-    id: string;
-    name: string;
-    image: string | null;
-    image_thumbnail: string | null;
-    product_type: "single" | "variable";
-    short_description: string;
-    description: string;
-    category: {
-        id: string;
-        name: string;
-        slug?: string;
-    } | null;
-    brand: {
-        id: string;
-        name: string;
-        slug?: string;
-    } | null;
-    unit: {
-        id: string;
-        name: string;
-        short_name: string;
-        is_allow_decimal: boolean;
-        base_unit_multiplier: number | null;
-    } | null;
-    price_range: {
-        min: number;
-        max: number;
-    } | null;
-    price: number;
-    discount_price?: number | null;
-    allow_out_of_stock_orders: boolean;
-    skus: Sku[];
-    parent?: {
-        skus?: ParentSku[];
-    } | null;
-    images?: Array<{
-        url: string;
-        thumbnail_url: string;
-        is_thumbnail: boolean;
-        order: number;
-    }>;
-    alert_quantity?: number;
-    status?: string;
-}
-
-interface StorefrontSettings {
-    cart_button?: {
-        enabled?: boolean;
-        label?: string;
-        colors?: {
-            background?: string;
-            text?: string;
-        };
-    };
-    buy_now_button?: {
-        enabled?: boolean;
-        label?: string;
-        colors?: {
-            background?: string;
-            text?: string;
-        };
-    };
-    whatsapp_button?: {
-        enabled?: boolean;
-        label?: string;
-        number?: string;
-    };
-    call_button?: {
-        enabled?: boolean;
-        label?: string;
-        number?: string;
-        colors?: {
-            background?: string;
-            text?: string;
-        };
-    };
-}
-
-interface StorefrontSection {
-    type: string;
-    enabled: boolean;
-    settings?: {
-        title?: string;
-        limit?: string;
-        order_by?: string;
-    };
-}
+// Sub-components
+import {ProductGallery} from "@/components/products/detail/ProductGallery";
+import {ProductInfo} from "@/components/products/detail/ProductInfo";
+import {VariationSelector} from "@/components/products/detail/VariationSelector";
+import {ProductActions} from "@/components/products/detail/ProductActions";
 
 export const getDisplayPrice = (product: Product): number => {
     if (product.product_type === "variable" && product.price_range) {
@@ -159,50 +42,6 @@ const normalizeVariationName = (variationName: string): string => {
     if (!variationName) return "";
     return (
         variationName[0]?.toUpperCase() + variationName.slice(1).toLowerCase()
-    );
-};
-
-const ZoomableImage = ({src, alt}: {src: string; alt: string}) => {
-    const [isZoomed, setIsZoomed] = useState(false);
-    const [mousePosition, setMousePosition] = useState({x: 0, y: 0});
-    const imageRef = useRef<HTMLDivElement>(null);
-
-    const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-        if (!imageRef.current) return;
-
-        const {left, top, width, height} =
-            imageRef.current.getBoundingClientRect();
-        const x = ((e.clientX - left) / width) * 100;
-        const y = ((e.clientY - top) / height) * 100;
-
-        setMousePosition({x, y});
-    };
-
-    return (
-        <div
-            ref={imageRef}
-            className="relative w-full max-h-[756px] overflow-hidden cursor-zoom-in"
-            onMouseEnter={() => setIsZoomed(true)}
-            onMouseLeave={() => setIsZoomed(false)}
-            onMouseMove={handleMouseMove}>
-            <div className="relative w-full">
-                <img
-                    src={src}
-                    alt={alt}
-                    className="w-full h-auto max-h-[756px] object-contain overflow-hidden transition-transform duration-200"
-                    style={{
-                        transform: isZoomed ? "scale(2.5)" : "scale(1)",
-                        transformOrigin: `${mousePosition.x}% ${mousePosition.y}%`,
-                    }}
-                />
-                {isZoomed && (
-                    <div className="absolute bottom-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded-full flex items-center gap-1">
-                        <ZoomIn className="w-3 h-3" />
-                        <span>Zoomed</span>
-                    </div>
-                )}
-            </div>
-        </div>
     );
 };
 
@@ -236,19 +75,18 @@ export default function ProductPageClient({
         });
 
     const storefrontProduct = initialStorefrontProduct;
+    const {data: storefront} = useStoreFrontContext();
 
-    const {data: storefront} = useStoreFront();
     const currencySymbol =
         storefront?.settings?.currency_info?.currency_symbol || "৳";
     const currencyCode = storefront?.settings?.currency_info?.currency || "BDT";
-
     const Breadcrumb = storefront?.settings?.features?.breadcrumb ?? true;
 
-    const settings: StorefrontSettings = storefrontProduct?.settings || {};
-    const sections: StorefrontSection[] = storefrontProduct?.sections || [];
+    const settings = storefrontProduct?.settings || {};
+    const sections = storefrontProduct?.sections || [];
 
     const relatedProductsSection = sections.find(
-        (section) =>
+        (section: any) =>
             section.type === "related_products" && section.enabled === true,
     );
 
@@ -278,13 +116,12 @@ export default function ProductPageClient({
     const productDetails = useMemo(() => {
         if (!productItem) return null;
 
-        const item = productItem as ProductDetails;
-
+        const item = productItem as any;
         const variations: Record<string, {id: string; options: string[]}> = {};
 
         if (item.product_type === "variable" && item.skus) {
-            item.skus.forEach((sku) => {
-                sku.variation_options.forEach((opt) => {
+            item.skus.forEach((sku: any) => {
+                sku.variation_options.forEach((opt: any) => {
                     const variationName = normalizeVariationName(
                         opt?.variation?.name || "",
                     );
@@ -303,14 +140,14 @@ export default function ProductPageClient({
             });
         }
 
-        const skuMap = new Map<string, Sku>();
+        const skuMap = new Map<string, any>();
         if (item.product_type === "variable" && item.skus) {
-            item.skus.forEach((sku) => {
+            item.skus.forEach((sku: any) => {
                 const key = sku.variation_options
-                    .sort((a, b) =>
+                    .sort((a: any, b: any) =>
                         a.variation.name.localeCompare(b.variation.name),
                     )
-                    .map((opt) => opt.value)
+                    .map((opt: any) => opt.value)
                     .join("|");
                 skuMap.set(key, sku);
             });
@@ -409,7 +246,7 @@ export default function ProductPageClient({
 
     const productImages = useMemo(() => {
         if (productDetails?.images && productDetails.images.length > 0) {
-            return productDetails.images.map((img) => img.url);
+            return productDetails.images.map((img: any) => img.url);
         }
         if (productDetails?.image) {
             return [productDetails.image];
@@ -470,11 +307,11 @@ export default function ProductPageClient({
 
     const parentSkuMap = useMemo(() => {
         const parentSkus = productDetails?.parent?.skus || [];
-        return new Map(parentSkus.map((sku) => [sku.id, sku]));
+        return new Map(parentSkus.map((sku: any) => [sku.id, sku]));
     }, [productDetails]);
 
     const isSkuInStock = useCallback(
-        (sku: Sku | null | undefined) => {
+        (sku: any) => {
             if (!sku) return false;
 
             if (parentSkuMap.size > 0) {
@@ -565,9 +402,9 @@ export default function ProductPageClient({
                 [variationName]: option,
             };
 
-            return productDetails.skus.some((sku) => {
+            return productDetails.skus.some((sku: any) => {
                 const isMatch = sku.variation_options.every(
-                    (variationOption) => {
+                    (variationOption: any) => {
                         const normalizedVariationName = normalizeVariationName(
                             variationOption.variation.name,
                         );
@@ -964,275 +801,119 @@ export default function ProductPageClient({
 
             <div className="container mx-auto px-4 py-10 lg:py-14">
                 <div className="mx-auto flex max-w-6xl flex-col gap-12 lg:flex-row lg:items-start lg:justify-between lg:gap-12">
-                    <div className="flex w-full max-w-[489px] flex-col gap-6 lg:sticky lg:top-28 lg:flex-shrink-0">
-                        <div className="w-full max-h-[756px] bg-gray-50 rounded-2xl lg:rounded-3xl overflow-hidden border border-gray-100 shadow-sm lg:shadow-md">
-                            {productImages[activeImage] ? (
-                                <ZoomableImage
-                                    src={productImages[activeImage]}
-                                    alt={productDetails.productName}
-                                />
-                            ) : (
-                                <div className="flex items-center justify-center min-h-[450px] bg-gray-200">
-                                    <span className="text-gray-400 text-[16px]">
-                                        No Image
-                                    </span>
-                                </div>
-                            )}
-                        </div>
+                    {/* PRODUCT GALLERY */}
+                    <ProductGallery
+                        productName={productDetails.productName}
+                        productImages={productImages}
+                        activeImage={activeImage}
+                        setActiveImage={setActiveImage}
+                    />
 
-                        {productImages.length > 0 && (
-                            <div className="w-full overflow-hidden">
-                                <div className="flex gap-3 overflow-x-auto scrollbar-hide pb-2">
-                                    {productImages.map((img, idx) => (
-                                        <div
-                                            key={idx}
-                                            onClick={() => setActiveImage(idx)}
-                                            className={cn(
-                                                "w-16 h-16 md:w-20 md:h-20 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all cursor-pointer shadow-sm",
-                                                activeImage === idx
-                                                    ? "border-[#FF4D00]"
-                                                    : "border-transparent bg-gray-100",
-                                            )}>
-                                            <img
-                                                src={img}
-                                                alt={`Thumbnail ${idx}`}
-                                                className="w-full h-full object-cover"
-                                            />
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
+                    {/* PRODUCT DETAILED INFO & ACTIONS */}
                     <div className="w-full max-w-[520px] min-w-0 lg:pt-2">
                         <div className="flex flex-col gap-5">
-                            <h1 className="w-full text-[24px] md:text-[28px] lg:text-[28px] font-[600] text-black leading-snug">
-                                {productDetails?.productName}
-                            </h1>
+                            {/* Product Info (Title, price, short desc) */}
+                            <ProductInfo
+                                productName={productDetails.productName}
+                                isSelectionPurchasable={isSelectionPurchasable}
+                                currencySymbol={currencySymbol}
+                                displayPrice={currentPricing.displayPrice}
+                                originalPrice={currentPricing.originalPrice}
+                                shortDescription={
+                                    productDetails.shortDescription
+                                }
+                            />
 
-                            <div className="w-full">
-                                {!isSelectionPurchasable ? (
-                                    <span className="text-xl font-bold text-gray-500">
-                                        Out of Stock
-                                    </span>
-                                ) : currentPricing.displayPrice === 0 ? (
-                                    <span className="text-xl font-bold text-green-600">
-                                        Free
-                                    </span>
-                                ) : (
-                                    <div className="flex w-full items-baseline gap-3 flex-wrap">
-                                        <span className="text-[18px] font-bold text-[#000000]">
-                                            {currencySymbol}
-                                            {currentPricing.displayPrice.toLocaleString()}
-                                        </span>
-                                        {currentPricing.originalPrice !=
-                                            null && (
-                                            <span className="text-[18px] text-gray-400 line-through">
-                                                {currencySymbol}
-                                                {currentPricing.originalPrice.toLocaleString()}
-                                            </span>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
+                            {/* Variant selection */}
+                            <VariationSelector
+                                variations={productDetails.variations}
+                                selectedVariations={selectedVariations}
+                                handleVariationSelect={handleVariationSelect}
+                                isVariationOptionInStock={
+                                    isVariationOptionInStock
+                                }
+                                currentSku={currentSku}
+                                isCurrentSelectionInStock={
+                                    isCurrentSelectionInStock
+                                }
+                            />
 
-                            {productDetails.shortDescription && (
-                                <div
-                                    className="w-full text-sm text-gray-600 leading-relaxed"
-                                    dangerouslySetInnerHTML={{
-                                        __html: productDetails.shortDescription,
-                                    }}
-                                />
-                            )}
+                            {/* Action Buttons */}
+                            <ProductActions
+                                isSelectionPurchasable={isSelectionPurchasable}
+                                quantity={quantity}
+                                setQuantity={setQuantity}
+                                sideButtonType={sideButtonType}
+                                cartButtonBgColor={cartButtonBgColor}
+                                cartButtonTextColor={cartButtonTextColor}
+                                cartButtonLabel={cartButtonLabel}
+                                buyNowButtonBgColor={buyNowButtonBgColor}
+                                buyNowButtonTextColor={buyNowButtonTextColor}
+                                buyNowButtonLabel={buyNowButtonLabel}
+                                whatsappButtonLabel={whatsappButtonLabel}
+                                callButtonBgColor={callButtonBgColor}
+                                callButtonTextColor={callButtonTextColor}
+                                callButtonLabel={callButtonLabel}
+                                handleAddToCart={handleAddToCart}
+                                handleBuyNow={handleBuyNow}
+                                handleWhatsAppOrder={handleWhatsAppOrder}
+                                handleCallNow={handleCallNow}
+                            />
 
-                            {productDetails.productType === "variable" && (
-                                <div className="space-y-5 pt-2 w-full">
-                                    {Object.entries(
-                                        productDetails.variations,
-                                    ).map(([variationName, variationData]) => (
-                                        <div
-                                            key={variationName}
-                                            className="space-y-2">
-                                            <p className="text-[14px] font-semibold">
-                                                {variationName}
-                                            </p>
-
-                                            <div className="flex flex-wrap gap-2">
-                                                {variationData.options.map(
-                                                    (option) =>
-                                                        (() => {
-                                                            const optionInStock =
-                                                                isVariationOptionInStock(
-                                                                    variationName,
-                                                                    option,
-                                                                );
-                                                            const isSelected =
-                                                                selectedVariations[
-                                                                    variationName
-                                                                ] === option;
-
-                                                            return (
-                                                                <button
-                                                                    key={option}
-                                                                    onClick={() =>
-                                                                        handleVariationSelect(
-                                                                            variationName,
-                                                                            option,
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        !optionInStock
-                                                                    }
-                                                                    className={cn(
-                                                                        "px-4 h-9 rounded-[12px] text-[13px] font-[500] border transition bg-white",
-                                                                        isSelected
-                                                                            ? "border-gray-800 text-gray-900"
-                                                                            : optionInStock
-                                                                              ? "border-transparent bg-[#F5F5F5] text-gray-700 hover:border-gray-300"
-                                                                              : "border-gray-200 bg-gray-100 text-gray-400 cursor-not-allowed",
-                                                                    )}>
-                                                                    {option}
-                                                                </button>
-                                                            );
-                                                        })(),
-                                                )}
-                                            </div>
-                                            {currentSku &&
-                                                !isCurrentSelectionInStock &&
-                                                selectedVariations[
-                                                    variationName
-                                                ] && (
-                                                    <p className="text-xs text-red-500">
-                                                        Selected option is out
-                                                        of stock.
-                                                    </p>
-                                                )}
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-
-                            <div className="space-y-4 pt-2 w-full">
-                                <div className="flex gap-3 flex-wrap sm:flex-nowrap">
-                                    {isSelectionPurchasable && (
-                                        <div className="inline-flex items-center border border-gray-200 rounded-[12px] h-[50px] px-5 gap-2">
-                                            <button
-                                                onClick={() =>
-                                                    setQuantity(
-                                                        Math.max(
-                                                            1,
-                                                            quantity - 1,
-                                                        ),
-                                                    )
-                                                }>
-                                                <Minus className="w-4 h-4" />
-                                            </button>
-
-                                            <span className="w-10 text-center text-sm font-bold">
-                                                {quantity}
-                                            </span>
-
-                                            <button
-                                                onClick={() =>
-                                                    setQuantity(quantity + 1)
-                                                }>
-                                                <Plus className="w-4 h-4" />
-                                            </button>
-                                        </div>
-                                    )}
-
-                                    {sideButtonType === "cart" && (
-                                        <Button
-                                            onClick={handleAddToCart}
-                                            className="flex-1 h-[50px] min-w-[220px] text-sm font-semibold rounded-[12px]"
-                                            style={{
-                                                backgroundColor:
-                                                    cartButtonBgColor,
-                                                color: cartButtonTextColor,
-                                            }}>
-                                            <ShoppingBag className="w-4 h-4 mr-1" />
-                                            {cartButtonLabel}
-                                        </Button>
-                                    )}
-
-                                    {sideButtonType === "buy" && (
-                                        <Button
-                                            onClick={handleBuyNow}
-                                            className="flex-1 h-[50px] min-w-[220px] text-sm font-semibold rounded-[12px] animate-pulse-scale"
-                                            style={{
-                                                backgroundColor:
-                                                    buyNowButtonBgColor,
-                                                color: buyNowButtonTextColor,
-                                            }}>
-                                            <ShoppingBag className="w-4 h-4 mr-1" />
-                                            {buyNowButtonLabel}
-                                        </Button>
-                                    )}
-
-                                    {sideButtonType === "whatsapp" && (
-                                        <Button
-                                            onClick={handleWhatsAppOrder}
-                                            className="flex-1 h-[50px] min-w-[220px] text-sm rounded-[12px] w-full !bg-[#19E561] hover:!bg-[#19E561] !text-[#010101] hover:!text-[#010101] font-[600]">
-                                            <FaWhatsapp className="w-8 h-8 mr-1" />
-                                            {whatsappButtonLabel}
-                                        </Button>
-                                    )}
-
-                                    {sideButtonType === "call" && (
-                                        <Button
-                                            onClick={handleCallNow}
-                                            className="flex-1 h-[50px] min-w-[220px] text-sm font-semibold rounded-[12px]"
-                                            style={{
-                                                backgroundColor:
-                                                    callButtonBgColor,
-                                                color: callButtonTextColor,
-                                            }}>
-                                            <ShoppingBag className="w-4 h-4 mr-1" />
-                                            {callButtonLabel}
-                                        </Button>
-                                    )}
-                                </div>
-
+                            {/* Secondary Buttons (For items not set as primary button type) */}
+                            <div className="space-y-4 pt-1 w-full">
                                 {sideButtonType !== "buy" &&
                                     isSelectionPurchasable &&
                                     settings?.buy_now_button?.enabled !==
                                         false && (
-                                        <Button
+                                        <button
                                             onClick={handleBuyNow}
-                                            className="w-full h-[50px] rounded-[12px] font-[600] animate-pulse-scale"
+                                            type="button"
+                                            className="w-full h-[50px] rounded-[12px] font-[600] animate-pulse-scale flex items-center justify-center text-sm"
                                             style={{
                                                 backgroundColor:
-                                                    buyNowButtonBgColor,
-                                                color: buyNowButtonTextColor,
+                                                    buyNowButtonBgColor ||
+                                                    "#000000",
+                                                color:
+                                                    buyNowButtonTextColor ||
+                                                    "#ffffff",
                                             }}>
                                             {buyNowButtonLabel}
-                                        </Button>
+                                        </button>
                                     )}
 
                                 {sideButtonType !== "whatsapp" &&
                                     isWhatsappEnabled && (
-                                        <Button
+                                        <button
                                             onClick={handleWhatsAppOrder}
-                                            className="w-full h-[50px] rounded-[12px] bg-[#19E561] hover:bg-[#19E561] text-[#010101] hover:text-[#010101] font-[600]">
-                                            <FaWhatsapp className="w-8 h-8 mr-1" />
+                                            type="button"
+                                            className="w-full h-[50px] rounded-[12px] bg-[#19E561] hover:bg-[#19E561] text-[#010101] hover:text-[#010101] font-[600] flex items-center justify-center text-sm gap-2">
+                                            <FaWhatsapp className="w-6 h-6" />
                                             {whatsappButtonLabel}
-                                        </Button>
+                                        </button>
                                     )}
 
                                 {sideButtonType !== "call" && isCallEnabled && (
-                                    <Button
+                                    <button
                                         onClick={handleCallNow}
-                                        className="w-full h-[50px] rounded-[12px]"
+                                        type="button"
+                                        className="w-full h-[50px] rounded-[12px] flex items-center justify-center text-sm font-semibold border"
                                         style={{
-                                            backgroundColor: callButtonBgColor,
-                                            color: callButtonTextColor,
+                                            backgroundColor:
+                                                callButtonBgColor || "#ffffff",
+                                            color:
+                                                callButtonTextColor ||
+                                                "#000000",
+                                            borderColor: callButtonBgColor
+                                                ? "transparent"
+                                                : "#e5e7eb",
                                         }}>
                                         {callButtonLabel}
-                                    </Button>
+                                    </button>
                                 )}
                             </div>
 
+                            {/* Sku identifier */}
                             {currentSku && (
                                 <div className="pt-3 border-t border-gray-100 w-full">
                                     <p className="text-xs text-gray-500">
@@ -1241,6 +922,7 @@ export default function ProductPageClient({
                                 </div>
                             )}
 
+                            {/* Product Long Description */}
                             <div className="pt-4 md:pt-6 space-y-2 w-full">
                                 {productDetails.description &&
                                     productDetails.description.length > 0 && (
@@ -1272,6 +954,7 @@ export default function ProductPageClient({
                                                             (prev) => !prev,
                                                         )
                                                     }
+                                                    type="button"
                                                     className="mt-4 flex items-center gap-1 text-[14px] font-semibold text-gray-700 hover:text-black transition-colors">
                                                     {isDescriptionExpanded
                                                         ? "See Less"
@@ -1289,6 +972,7 @@ export default function ProductPageClient({
                                         </div>
                                     )}
 
+                                {/* Accordion for Brand & Category Details */}
                                 <Accordion
                                     type="single"
                                     collapsible
@@ -1350,6 +1034,8 @@ export default function ProductPageClient({
                         </div>
                     </div>
                 </div>
+
+                {/* RELATED PRODUCTS */}
                 {relatedProductsSection?.enabled &&
                     relatedProducts.length > 0 && (
                         <div className="mt-16 lg:mt-24 space-y-6 lg:space-y-10 max-w-6xl mx-auto w-full">
@@ -1394,7 +1080,7 @@ export default function ProductPageClient({
                             ) : relatedProducts.length > 0 ? (
                                 <>
                                     <div className="grid grid-cols-2 gap-4 lg:hidden max-w-4xl mx-auto">
-                                        {relatedProducts.map((p) => (
+                                        {relatedProducts.map((p: any) => (
                                             <ProductCard
                                                 key={p.id}
                                                 product={p as any}
@@ -1410,7 +1096,7 @@ export default function ProductPageClient({
                                                 scrollbarWidth: "none",
                                                 msOverflowStyle: "none",
                                             }}>
-                                            {relatedProducts.map((p) => (
+                                            {relatedProducts.map((p: any) => (
                                                 <div
                                                     key={p.id}
                                                     className="flex-shrink-0 w-[calc(25%-18px)] min-w-[250px]">

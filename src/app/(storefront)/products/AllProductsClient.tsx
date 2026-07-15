@@ -52,7 +52,7 @@ export default function AllProductsClient({
     );
 
     const isInfiniteMode = !limit || limit === 0;
-    const pageSize = isInfiniteMode ? 12 : limit || 12;
+    const pageSize = isInfiniteMode ? 6 : limit || 6;
 
     const {
         data,

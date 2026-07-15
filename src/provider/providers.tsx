@@ -7,7 +7,7 @@ import {Toaster} from "@/components/ui/toaster";
 import {ThemeProvider} from "@/components/ThemeProvider";
 import {MaintenanceWrapper} from "@/components/MaintenanceMode";
 
-import {StorefrontProvider} from "@/hooks/useStoreFront";
+import {StorefrontProvider} from "@/context/useStoreFrontContext";
 import {StorefrontData} from "@/types/storeFront";
 
 export default function Providers({

@@ -60,3 +60,46 @@ export const getStoreFrontProductPageAction = async () => {
         return null;
     }
 };
+
+export const validateCartAction = async (slugs: string[]) => {
+    try {
+        const results = await Promise.all(
+            slugs.map(async (slug) => {
+                try {
+                    const response = await API.get(
+                        API_ENDPOINTS.productDetails.replace("{product_id}", slug),
+                    );
+                    return { slug, exists: Boolean(response?.data?.result) };
+                } catch {
+                    return { slug, exists: false };
+                }
+            })
+        );
+        return results;
+    } catch (error) {
+        console.log(error);
+        return [];
+    }
+};
+
+export const getProductsServerAction = async (
+    page: number,
+    perPage: number,
+    search: string,
+    sortBy: string
+) => {
+    try {
+        const response = await API.get(`${API_ENDPOINTS.productList}`, {
+            params: { page, per_page: perPage, search, sort_by: sortBy }
+        });
+        return {
+            data: response?.data?.result?.data,
+            meta: response?.data?.result?.meta
+        };
+    } catch (error) {
+        console.log("Server Action Fetch Error:", error);
+        return null;
+    }
+};
+
+
