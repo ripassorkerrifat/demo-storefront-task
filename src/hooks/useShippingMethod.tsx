@@ -1,4 +1,4 @@
-import {getShippingMethods} from "@/actions/settings";
+import {getShippingMethods} from "@/actions/shipping.actions";
 import {useQuery} from "@tanstack/react-query";
 
 export const useGetShippingMethod = (

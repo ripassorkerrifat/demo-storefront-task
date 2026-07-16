@@ -1,6 +1,6 @@
-import {getStorefrontSettings} from "@/actions/settings";
+import {getStorefrontSettings} from "@/actions/storefront.actions";
 import {Header} from "@/components/layout/Header";
-import {searchProducts} from "@/actions/products";
+import {searchProducts} from "@/actions/product.actions";
 
 /**
  * HeaderWrapper — Server Component

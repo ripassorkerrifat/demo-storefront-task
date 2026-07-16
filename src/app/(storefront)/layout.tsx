@@ -1,6 +1,7 @@
 import Header from "@/components/layout/HeaderWrapper";
 import {Footer} from "@/components/layout/Footer";
-import {getStorefrontSettings} from "@/actions/settings";
+import {getStorefrontSettings} from "@/actions/storefront.actions";
+import {Suspense} from "react";
 
 export default async function StorefrontLayout({
     children,
@@ -11,7 +12,9 @@ export default async function StorefrontLayout({
 
     return (
         <div className="min-h-screen flex flex-col">
-            <Header />
+            <Suspense fallback={<div className="h-[70px] bg-white border-b border-gray-100" />}>
+                <Header />
+            </Suspense>
             {children}
             <Footer storefront={storefront} />
         </div>

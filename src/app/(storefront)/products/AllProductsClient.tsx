@@ -3,7 +3,7 @@
 import React, {useMemo, useEffect, useRef, useCallback, useState} from "react";
 import {Product} from "@/types/product";
 import {ProductCard} from "@/components/products/ProductCard";
-import {resolveProductInStock} from "@/lib/productStock";
+import {resolveProductInStock, getDisplayPrice} from "@/lib/productStock";
 import {useInfiniteProducts} from "@/hooks/useProducts";
 import {DEFAULT_PAGE_SIZE} from "@/core/constants";
 
@@ -27,13 +27,6 @@ const SORT_OPTIONS: SortOption[] = [
     {value: "price_low_to_high", label: "Price: Low to High"},
     {value: "price_high_to_low", label: "Price: High to Low"},
 ];
-
-const getDisplayPrice = (product: Product): number => {
-    if (product?.product_type === "variable" && product?.price_range) {
-        return product?.price_range.min;
-    }
-    return product?.price;
-};
 
 const isProductInStock = (product: Product): boolean => {
     return resolveProductInStock(product as any);

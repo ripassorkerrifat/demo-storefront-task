@@ -3,7 +3,7 @@
 import React, {useMemo} from "react";
 import {ProductCard} from "./ProductCard";
 import {Product} from "@/types/product";
-import {resolveProductInStock} from "@/lib/productStock";
+import {resolveProductInStock, getDisplayPrice} from "@/lib/productStock";
 
 interface ProductGridProps {
     title?: string;
@@ -11,13 +11,6 @@ interface ProductGridProps {
     orderBy?: string;
     products?: Product[];
 }
-
-const getDisplayPrice = (product: Product): number => {
-    if (product?.product_type === "variable" && product?.price_range) {
-        return product?.price_range.min;
-    }
-    return product?.price;
-};
 
 const isProductInStock = (product: Product): boolean => {
     return resolveProductInStock(product);

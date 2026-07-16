@@ -1,5 +1,5 @@
 import CategoryPageClient from "./CategoryPageClient";
-import { getCategories } from "@/apis/categoriesApi";
+import {getCategories} from "@/actions/category.actions";
 
 interface PageProps {
     params: Promise<{ slug: string }>;

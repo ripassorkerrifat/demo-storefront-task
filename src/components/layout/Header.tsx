@@ -12,7 +12,7 @@ import {
     Plus,
     Search,
 } from "lucide-react";
-import {useCart} from "@/components/cart/CartContext";
+import {useCart, CartItem} from "@/components/cart/CartContext";
 import {Button} from "@/components/ui/button";
 import {
     DropdownMenu,
@@ -27,6 +27,7 @@ import {IoBagOutline} from "react-icons/io5";
 import {
     Sheet,
     SheetContent,
+    SheetDescription,
     SheetHeader,
     SheetTitle,
     SheetTrigger,
@@ -35,18 +36,11 @@ import NextLink from "next/link";
 import Image from "next/image";
 import {useDebounce} from "@/hooks/useDebounce";
 import {Input} from "@/components/ui/input";
-import {useGetProducts} from "@/hooks/useProducts";
 import {Product} from "@/types/product";
-import {StorefrontData} from "@/types/storeFront";
+import {getDisplayPrice} from "@/lib/productStock";
+import {Colors, StorefrontData} from "@/types/storeFront";
 import {useRouter, useSearchParams, usePathname} from "next/navigation";
-import {searchProducts} from "@/actions/products";
-
-export const getDisplayPrice = (product: Product): number => {
-    if (product.product_type === "variable" && product.price_range) {
-        return product.price_range.min;
-    }
-    return product.price;
-};
+import {assets} from "@/assets/assets";
 
 export interface MenuItemType {
     id?: string;
@@ -57,15 +51,36 @@ export interface MenuItemType {
     items?: MenuItemType[];
 }
 
-export interface CartItem {
-    id: string;
-    skuId?: string;
-    name: string;
-    price: number;
-    quantity: number;
-    image?: string;
-    variations?: Record<string, string>;
-}
+// handles missing/broken product images gracefully
+const ProductImage: FC<{src: string; alt: string; className?: string}> = ({
+    src,
+    alt,
+    className,
+}) => {
+    const [hasError, setHasError] = useState(false);
+
+    // Show fallback immediately if src is empty or missing
+    if (!src || hasError) {
+        return (
+            <Image
+                src={assets.fallbackImage}
+                alt={alt}
+                fill
+                className={className || "object-cover"}
+            />
+        );
+    }
+
+    return (
+        <Image
+            src={src}
+            alt={alt}
+            fill
+            className={className || "object-cover"}
+            onError={() => setHasError(true)}
+        />
+    );
+};
 
 // 1. SKELETON COMPONENT
 const HeaderSkeleton: FC = () => {
@@ -89,21 +104,20 @@ const HeaderSkeleton: FC = () => {
 };
 
 // 2. DESKTOP NAVIGATION COMPONENT
+// Fix #6: Removed redundant `mounted` prop — it's always true when DesktopMenu renders
 interface DesktopMenuProps {
     menuItems: MenuItemType[];
-    mounted: boolean;
     renderDropdownItems: (items: MenuItemType[]) => React.ReactNode;
 }
 
 const DesktopMenu: FC<DesktopMenuProps> = ({
     menuItems,
-    mounted,
     renderDropdownItems,
 }) => {
     return (
         <div className="hidden xl:flex items-center gap-8">
             {menuItems.slice(0, 7).map((item) =>
-                mounted && item.items && item.items.length > 0 ? (
+                item.items && item.items.length > 0 ? (
                     <DropdownMenu key={item.id} modal={false}>
                         <DropdownMenuTrigger className="flex items-center gap-1 text-[13px] font-bold hover:text-gray-600 transition-colors outline-none uppercase tracking-wide">
                             {item.label}{" "}
@@ -183,7 +197,8 @@ interface DesktopSearchProps {
     isSearching: boolean;
     searchResults: Product[];
     currencySymbol: string;
-    colors: any;
+    // Fix #7: `colors: any` replaced with typed Colors from storeFront.ts
+    colors: Colors | undefined;
     totalResults: number;
     handleResultClick: () => void;
     handleSearchIconClick: () => void;
@@ -257,14 +272,13 @@ const DesktopSearch: FC<DesktopSearchProps> = ({
                                                         <div className="flex items-center gap-3">
                                                             {product.image && (
                                                                 <div className="relative w-12 h-12 flex-shrink-0">
-                                                                    <Image
+                                                                    <ProductImage
                                                                         src={
                                                                             product.image
                                                                         }
                                                                         alt={
                                                                             product.name
                                                                         }
-                                                                        fill
                                                                         className="object-cover rounded-md"
                                                                     />
                                                                 </div>
@@ -304,8 +318,8 @@ const DesktopSearch: FC<DesktopSearchProps> = ({
                                     ) : (
                                         <div className="p-4 text-center">
                                             <p className="text-sm text-gray-500">
-                                                No products found for "
-                                                {debouncedSearch}"
+                                                No products found for &quot;
+                                                {debouncedSearch}&quot;
                                             </p>
                                         </div>
                                     )}
@@ -418,10 +432,9 @@ const MobileSearch: FC<MobileSearchProps> = ({
                                     <div className="flex items-center gap-3">
                                         {product?.image && (
                                             <div className="relative w-16 h-16 flex-shrink-0">
-                                                <Image
-                                                    src={product?.image}
+                                                <ProductImage
+                                                    src={product.image}
                                                     alt={product.name}
-                                                    fill
                                                     className="object-cover rounded-md"
                                                 />
                                             </div>
@@ -442,7 +455,8 @@ const MobileSearch: FC<MobileSearchProps> = ({
                     ) : (
                         <div className="p-8 text-center">
                             <p className="text-gray-500">
-                                No products found for "{debouncedSearch}"
+                                No products found for &quot;{debouncedSearch}
+                                &quot;
                             </p>
                         </div>
                     )
@@ -461,7 +475,8 @@ const MobileSearch: FC<MobileSearchProps> = ({
 interface CartDrawerProps {
     isDrawerOpen: boolean;
     setIsDrawerOpen: (open: boolean) => void;
-    colors: any;
+    // Fix #7: `colors: any` → typed Colors
+    colors: Colors | undefined;
     cartCount: number;
     cart: CartItem[];
     removeFromCart: (id: string, skuId?: string) => void;
@@ -506,6 +521,10 @@ const CartDrawer: FC<CartDrawerProps> = ({
                 </Button>
             </SheetTrigger>
             <SheetContent className="w-[85%] sm:w-full p-0 flex flex-col gap-0 border-none shadow-2xl">
+                {/* Fix #13: Added SheetDescription for accessibility */}
+                <SheetDescription className="sr-only">
+                    Your shopping cart contents
+                </SheetDescription>
                 <div className="px-6 pt-6 pb-4 flex items-center justify-between border-b">
                     <SheetTitle className="text-2xl font-bold">Cart</SheetTitle>
                     <Button
@@ -532,38 +551,11 @@ const CartDrawer: FC<CartDrawerProps> = ({
                                 key={`${item.id}-${item.skuId || ""}`}
                                 className="py-6 flex gap-4 relative group">
                                 <div className="w-20 h-20 bg-gray-50 flex-shrink-0 border rounded-lg overflow-hidden relative">
-                                    {item.image ? (
-                                        <Image
-                                            src={item.image}
-                                            alt={item.name}
-                                            fill
-                                            className="object-cover"
-                                            onError={(e) => {
-                                                const target =
-                                                    e.target as HTMLImageElement;
-                                                target.style.display = "none";
-                                                if (target.parentElement) {
-                                                    const fallback =
-                                                        document.createElement(
-                                                            "div",
-                                                        );
-                                                    fallback.className =
-                                                        "flex items-center justify-center h-full bg-gray-100";
-                                                    fallback.innerHTML =
-                                                        '<span className="text-gray-400 text-xs">No Image</span>';
-                                                    target.parentElement.appendChild(
-                                                        fallback,
-                                                    );
-                                                }
-                                            }}
-                                        />
-                                    ) : (
-                                        <div className="flex items-center justify-center h-full bg-gray-100">
-                                            <span className="text-gray-400 text-xs">
-                                                No Image
-                                            </span>
-                                        </div>
-                                    )}
+                                    <ProductImage
+                                        src={item.image || ""}
+                                        alt={item.name}
+                                        className="object-cover"
+                                    />
                                 </div>
 
                                 <div className="flex-grow space-y-1">
@@ -676,8 +668,9 @@ const CartDrawer: FC<CartDrawerProps> = ({
 interface MobileMenuProps {
     isMobileMenuOpen: boolean;
     setIsMobileMenuOpen: (open: boolean) => void;
-    colors: any;
-    storefront: any;
+    // Fix #7: `colors: any` → typed Colors
+    colors: Colors | undefined;
+    storefront: StorefrontData | null;
     menuItems: MenuItemType[];
     expandedItems: Set<string>;
     toggleMenuItem: (id: string) => void;
@@ -707,6 +700,10 @@ const MobileMenu: FC<MobileMenuProps> = ({
             <SheetContent
                 side="left"
                 className="w-[85%] sm:w-[320px] p-0 flex flex-col border-none shadow-2xl bg-white">
+                {/* Fix #13: SheetDescription for accessibility */}
+                <SheetDescription className="sr-only">
+                    Site navigation menu
+                </SheetDescription>
                 <SheetHeader className="p-0 shrink-0">
                     <div
                         className="flex items-center justify-between px-4 h-[60px] border-b"
@@ -723,254 +720,132 @@ const MobileMenu: FC<MobileMenuProps> = ({
                     </div>
                 </SheetHeader>
 
+                {/* Fix #12: Removed slice(0, 7) — mobile drawer has room for all items */}
                 <nav className="flex-1 overflow-y-auto divide-y divide-gray-100">
-                    {menuItems
-                        .slice(0, 7)
-                        .map((item: MenuItemType, index: number) => {
-                            const hasChildren =
-                                item.items && item.items.length > 0;
-                            const itemId = item.id || String(index);
-                            const isExpanded = expandedItems.has(itemId);
+                    {menuItems.map((item: MenuItemType, index: number) => {
+                        const hasChildren = item.items && item.items.length > 0;
+                        const itemId = item.id || String(index);
+                        const isExpanded = expandedItems.has(itemId);
 
-                            return (
-                                <div key={itemId}>
-                                    {hasChildren ? (
-                                        <>
-                                            <button
-                                                className="w-full flex items-center justify-between px-5 py-[15px] text-[14px] font-semibold text-gray-900 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                                                onClick={() =>
-                                                    toggleMenuItem(itemId)
-                                                }>
-                                                <span>{item.label}</span>
-                                                <ChevronRight
-                                                    className="w-4 h-4 text-gray-400 transition-transform duration-200"
-                                                    style={{
-                                                        transform: isExpanded
-                                                            ? "rotate(90deg)"
-                                                            : "rotate(0deg)",
-                                                    }}
-                                                />
-                                            </button>
-                                            {isExpanded && (
-                                                <div className="bg-gray-50 border-t border-gray-100">
-                                                    {item.items!.map(
-                                                        (sub, idx) => {
-                                                            const subId =
-                                                                sub.id ||
-                                                                String(idx);
-                                                            const nestedKey = `${itemId}-${subId}`;
-                                                            const hasSubChildren =
-                                                                sub.items &&
-                                                                sub.items
-                                                                    .length > 0;
-                                                            const isSubExpanded =
-                                                                expandedItems.has(
-                                                                    nestedKey,
-                                                                );
-
-                                                            return (
-                                                                <div
-                                                                    key={subId}
-                                                                    className="border-b border-gray-100 last:border-b-0">
-                                                                    {hasSubChildren ? (
-                                                                        <>
-                                                                            <button
-                                                                                className="w-full flex items-center justify-between pl-8 pr-5 py-3 text-[13px] font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors text-left"
-                                                                                onClick={() =>
-                                                                                    toggleMenuItem(
-                                                                                        nestedKey,
-                                                                                    )
-                                                                                }>
-                                                                                <span>
-                                                                                    {
-                                                                                        sub.label
-                                                                                    }
-                                                                                </span>
-                                                                                <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-                                                                            </button>
-                                                                            {isSubExpanded && (
-                                                                                <div className="bg-gray-100">
-                                                                                    {sub.items!.map(
-                                                                                        (
-                                                                                            inner,
-                                                                                            i,
-                                                                                        ) => (
-                                                                                            <NextLink
-                                                                                                key={
-                                                                                                    inner.id ||
-                                                                                                    i
-                                                                                                }
-                                                                                                href={
-                                                                                                    inner.url ||
-                                                                                                    inner.href ||
-                                                                                                    "#"
-                                                                                                }
-                                                                                                className="flex items-center gap-3 pl-12 pr-5 py-2.5 text-[12px] text-gray-600 hover:bg-gray-200 transition-colors border-b border-gray-200/60 last:border-b-0"
-                                                                                                onClick={
-                                                                                                    closeMobileMenu
-                                                                                                }>
-                                                                                                <span className="w-1.5 h-1.5 rounded-full bg-gray-400 flex-shrink-0" />
-                                                                                                {
-                                                                                                    inner.label
-                                                                                                }
-                                                                                            </NextLink>
-                                                                                        ),
-                                                                                    )}
-                                                                                </div>
-                                                                            )}
-                                                                        </>
-                                                                    ) : (
-                                                                        <NextLink
-                                                                            href={
-                                                                                sub.url ||
-                                                                                sub.href ||
-                                                                                "#"
-                                                                            }
-                                                                            className="flex items-center pl-8 pr-5 py-3 text-[13px] text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors"
-                                                                            onClick={
-                                                                                closeMobileMenu
-                                                                            }>
-                                                                            <span>
-                                                                                {
-                                                                                    sub.label
-                                                                                }
-                                                                            </span>
-                                                                        </NextLink>
-                                                                    )}
-                                                                </div>
-                                                            );
-                                                        },
-                                                    )}
-                                                </div>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <NextLink
-                                            href={item.url || item.href || "#"}
-                                            className="flex items-center px-5 py-[15px] text-[14px] font-semibold text-gray-900 hover:bg-gray-50 active:bg-gray-100 transition-colors"
-                                            onClick={closeMobileMenu}>
+                        return (
+                            <div key={itemId}>
+                                {hasChildren ? (
+                                    <>
+                                        <button
+                                            className="w-full flex items-center justify-between px-5 py-[15px] text-[14px] font-semibold text-gray-900 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
+                                            onClick={() =>
+                                                toggleMenuItem(itemId)
+                                            }>
                                             <span>{item.label}</span>
-                                        </NextLink>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    {menuItems.length > 7 && (
-                        <div>
-                            <button
-                                className="w-full flex items-center justify-between px-5 py-[15px] text-[14px] font-semibold text-gray-900 hover:bg-gray-50 active:bg-gray-100 transition-colors text-left"
-                                onClick={() => toggleMenuItem("more-items")}>
-                                <span>More Options</span>
-                                <ChevronRight
-                                    className="w-4 h-4 text-gray-400 transition-transform duration-200"
-                                    style={{
-                                        transform: expandedItems.has(
-                                            "more-items",
-                                        )
-                                            ? "rotate(90deg)"
-                                            : "rotate(0deg)",
-                                    }}
-                                />
-                            </button>
-                            {expandedItems.has("more-items") && (
-                                <div className="bg-gray-50 border-t border-gray-100">
-                                    {menuItems
-                                        .slice(7)
-                                        .map(
-                                            (
-                                                item: MenuItemType,
-                                                index: number,
-                                            ) => {
-                                                const hasChildren =
-                                                    item.items &&
-                                                    item.items.length > 0;
-                                                const itemId = `more-${item.id || String(index)}`;
-                                                const isExpanded =
-                                                    expandedItems.has(itemId);
+                                            <ChevronRight
+                                                className="w-4 h-4 text-gray-400 transition-transform duration-200"
+                                                style={{
+                                                    transform: isExpanded
+                                                        ? "rotate(90deg)"
+                                                        : "rotate(0deg)",
+                                                }}
+                                            />
+                                        </button>
+                                        {isExpanded && (
+                                            <div className="bg-gray-50 border-t border-gray-100">
+                                                {item.items!.map((sub, idx) => {
+                                                    const subId =
+                                                        sub.id || String(idx);
+                                                    const nestedKey = `${itemId}-${subId}`;
+                                                    const hasSubChildren =
+                                                        sub.items &&
+                                                        sub.items.length > 0;
+                                                    const isSubExpanded =
+                                                        expandedItems.has(
+                                                            nestedKey,
+                                                        );
 
-                                                return (
-                                                    <div
-                                                        key={itemId}
-                                                        className="border-b border-gray-100 last:border-b-0">
-                                                        {hasChildren ? (
-                                                            <>
-                                                                <button
-                                                                    className="w-full flex items-center justify-between pl-8 pr-5 py-3 text-[13px] font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors text-left"
-                                                                    onClick={() =>
-                                                                        toggleMenuItem(
-                                                                            itemId,
-                                                                        )
+                                                    return (
+                                                        <div
+                                                            key={subId}
+                                                            className="border-b border-gray-100 last:border-b-0">
+                                                            {hasSubChildren ? (
+                                                                <>
+                                                                    <button
+                                                                        className="w-full flex items-center justify-between pl-8 pr-5 py-3 text-[13px] font-medium text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors text-left"
+                                                                        onClick={() =>
+                                                                            toggleMenuItem(
+                                                                                nestedKey,
+                                                                            )
+                                                                        }>
+                                                                        <span>
+                                                                            {
+                                                                                sub.label
+                                                                            }
+                                                                        </span>
+                                                                        <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+                                                                    </button>
+                                                                    {isSubExpanded && (
+                                                                        <div className="bg-gray-100">
+                                                                            {sub.items!.map(
+                                                                                (
+                                                                                    inner,
+                                                                                    i,
+                                                                                ) => (
+                                                                                    <NextLink
+                                                                                        key={
+                                                                                            inner.id ||
+                                                                                            i
+                                                                                        }
+                                                                                        href={
+                                                                                            inner.url ||
+                                                                                            inner.href ||
+                                                                                            "#"
+                                                                                        }
+                                                                                        className="flex items-center gap-3 pl-12 pr-5 py-2.5 text-[12px] text-gray-600 hover:bg-gray-200 transition-colors border-b border-gray-200/60 last:border-b-0"
+                                                                                        onClick={
+                                                                                            closeMobileMenu
+                                                                                        }>
+                                                                                        <span className="w-1.5 h-1.5 rounded-full bg-gray-400 flex-shrink-0" />
+                                                                                        {
+                                                                                            inner.label
+                                                                                        }
+                                                                                    </NextLink>
+                                                                                ),
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </>
+                                                            ) : (
+                                                                <NextLink
+                                                                    href={
+                                                                        sub.url ||
+                                                                        sub.href ||
+                                                                        "#"
+                                                                    }
+                                                                    className="flex items-center pl-8 pr-5 py-3 text-[13px] text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors"
+                                                                    onClick={
+                                                                        closeMobileMenu
                                                                     }>
                                                                     <span>
                                                                         {
-                                                                            item.label
+                                                                            sub.label
                                                                         }
                                                                     </span>
-                                                                    <ChevronRight
-                                                                        className="w-3.5 h-3.5 text-gray-400 transition-transform duration-200"
-                                                                        style={{
-                                                                            transform:
-                                                                                isExpanded
-                                                                                    ? "rotate(90deg)"
-                                                                                    : "rotate(0deg)",
-                                                                        }}
-                                                                    />
-                                                                </button>
-                                                                {isExpanded && (
-                                                                    <div className="bg-gray-100">
-                                                                        {item.items!.map(
-                                                                            (
-                                                                                sub,
-                                                                                idx,
-                                                                            ) => (
-                                                                                <NextLink
-                                                                                    key={
-                                                                                        sub.id ||
-                                                                                        idx
-                                                                                    }
-                                                                                    href={
-                                                                                        sub.url ||
-                                                                                        sub.href ||
-                                                                                        "#"
-                                                                                    }
-                                                                                    className="flex items-center gap-3 pl-12 pr-5 py-2.5 text-[12px] text-gray-600 hover:bg-gray-200 transition-colors border-b border-gray-200/60 last:border-b-0"
-                                                                                    onClick={
-                                                                                        closeMobileMenu
-                                                                                    }>
-                                                                                    <span className="w-1.5 h-1.5 rounded-full bg-gray-400 flex-shrink-0" />
-                                                                                    {
-                                                                                        sub.label
-                                                                                    }
-                                                                                </NextLink>
-                                                                            ),
-                                                                        )}
-                                                                    </div>
-                                                                )}
-                                                            </>
-                                                        ) : (
-                                                            <NextLink
-                                                                href={
-                                                                    item.url ||
-                                                                    item.href ||
-                                                                    "#"
-                                                                }
-                                                                className="flex items-center pl-8 pr-5 py-3 text-[13px] text-gray-700 hover:bg-gray-100 active:bg-gray-200 transition-colors"
-                                                                onClick={
-                                                                    closeMobileMenu
-                                                                }>
-                                                                <span>
-                                                                    {item.label}
-                                                                </span>
-                                                            </NextLink>
-                                                        )}
-                                                    </div>
-                                                );
-                                            },
+                                                                </NextLink>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
                                         )}
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                    </>
+                                ) : (
+                                    <NextLink
+                                        href={item.url || item.href || "#"}
+                                        className="flex items-center px-5 py-[15px] text-[14px] font-semibold text-gray-900 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                                        onClick={closeMobileMenu}>
+                                        <span>{item.label}</span>
+                                    </NextLink>
+                                )}
+                            </div>
+                        );
+                    })}
                 </nav>
             </SheetContent>
         </Sheet>
@@ -1002,7 +877,9 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
         useState<boolean>(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
     const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
-    const debouncedSearch = useDebounce<string>(searchQuery, 800);
+
+    // Fix #11: Reduced debounce from 800ms → 300ms for faster search UX
+    const debouncedSearch = useDebounce<string>(searchQuery, 300);
     const searchContainerRef = useRef<HTMLDivElement>(null);
     const mobileSearchRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -1011,32 +888,17 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
     const pathname = usePathname();
 
     // Server-side search state
-    const [serverSearchResults, setServerSearchResults] = useState<Product[]>([]);
+    const [serverSearchResults, setServerSearchResults] = useState<Product[]>(
+        [],
+    );
     const [serverTotalResults, setServerTotalResults] = useState<number>(0);
     const [isServerSearching, setIsServerSearching] = useState<boolean>(false);
 
-    // Fallback Client-side Search Query Hook
-    const {data: searchData, isLoading: isClientSearching} = useGetProducts(
-        1,
-        12,
-        debouncedSearch.length > 0 ? debouncedSearch : "",
-        "",
-        {
-            enabled:
-                debouncedSearch.length > 0 &&
-                (isSearchOpen || isMobileSearchOpen) &&
-                pathname !== "/search" &&
-                !onSearch,
-        },
-    );
+    const searchResults = serverSearchResults;
+    const totalResults = serverTotalResults || searchResults.length;
+    const isSearching = isServerSearching;
 
-    const clientSearchResults: Product[] = searchData?.data || [];
-    const clientTotalResults: number = searchData?.meta?.total || 0;
-
-    const searchResults = onSearch ? serverSearchResults : clientSearchResults;
-    const totalResults = onSearch ? serverTotalResults : clientTotalResults;
-    const isSearching = onSearch ? isServerSearching : isClientSearching;
-
+    // Init: Read URL query on first mount
     useEffect(() => {
         setMounted(true);
         const query = searchParams.get("q") || "";
@@ -1044,28 +906,31 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
             setSearchQuery(query);
             setIsSearchOpen(true);
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Sync input field value when URL query param changes (e.g. user goes back/forward)
+    // Fix #2: Sync input from URL params — only on /search page, avoids stale closure
     useEffect(() => {
+        if (pathname !== "/search") return;
         const query = searchParams.get("q") || "";
-        if (query !== searchQuery) {
-            setSearchQuery(query);
-        }
-    }, [searchParams]);
+        setSearchQuery(query);
+    }, [searchParams, pathname]);
 
-    // Sync debounced search to URL search params (?q=...) and trigger server-side/client search fetch
+    // Fix #1: URL sync + server search trigger
+    // Only sync URL when on /search page — prevents URL pollution on other pages
     useEffect(() => {
         if (!mounted) return;
 
-        // 1. Sync query to current page URL params
-        const params = new URLSearchParams(searchParams.toString());
-        if (debouncedSearch.length > 0) {
-            params.set("q", debouncedSearch);
-        } else {
-            params.delete("q");
+        // 1. Sync query to URL only when on /search page
+        if (pathname === "/search") {
+            const params = new URLSearchParams(searchParams.toString());
+            if (debouncedSearch.length > 0) {
+                params.set("q", debouncedSearch);
+            } else {
+                params.delete("q");
+            }
+            router.replace(`?${params.toString()}`, {scroll: false});
         }
-        router.replace(`?${params.toString()}`, {scroll: false});
 
         // 2. Fetch dropdown search results using server wrapper function
         if (debouncedSearch.length > 0) {
@@ -1123,8 +988,11 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
         }
     }, [debouncedSearch, isSearchOpen, isMobileSearchOpen, pathname]);
 
+    // Fix #3: SSR-safe window.innerWidth access
     const handleSearchIconClick = () => {
-        if (window.innerWidth < 768) {
+        const isMobile =
+            typeof window !== "undefined" && window.innerWidth < 768;
+        if (isMobile) {
             setIsMobileSearchOpen(true);
             setTimeout(() => {
                 inputRef.current?.focus();
@@ -1186,7 +1054,10 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
     const colors = settings?.colors;
     const currencySymbol = settings?.currency_info?.currency_symbol || "৳";
 
-    const headerClasses: string = `top-0 left-0 right-0 z-50 transition-all duration-300 ${headerSettings?.sticky ? "sticky-header" : ""}`;
+    // Fix #4: Replaced `<style jsx>` with inline Tailwind sticky class
+    const headerClasses: string = `top-0 left-0 right-0 z-50 transition-all duration-300 ${
+        headerSettings?.sticky ? "sticky" : ""
+    }`;
 
     const renderDropdownItems = (items: MenuItemType[]): React.ReactNode => {
         return items.map((item, idx) => {
@@ -1236,7 +1107,6 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
                 className="bg-white h-[70px] flex items-center"
                 style={{
                     backgroundColor: colors?.background || "#ffffff",
-                    borderBottomColor: colors?.secondary || "#e5e7eb",
                 }}>
                 <div className="container mx-auto px-4 flex items-center justify-between gap-4">
                     {/* LOGO SECTION */}
@@ -1263,10 +1133,9 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
                         )}
                     </NextLink>
 
-                    {/* DESKTOP MENU */}
+                    {/* Fix #6: DesktopMenu no longer receives `mounted` prop */}
                     <DesktopMenu
                         menuItems={menuItems}
-                        mounted={mounted}
                         renderDropdownItems={renderDropdownItems}
                     />
 
@@ -1346,14 +1215,6 @@ export const Header: FC<HeaderProps> = ({storefront, onSearch}) => {
                 currencySymbol={currencySymbol}
                 handleResultClick={handleResultClick}
             />
-
-            <style jsx>{`
-                .sticky-header {
-                    position: sticky;
-                    top: 0;
-                    z-index: 50;
-                }
-            `}</style>
         </header>
     );
 };

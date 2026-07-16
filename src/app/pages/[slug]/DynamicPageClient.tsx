@@ -6,7 +6,7 @@ import {Footer} from "@/components/layout/Footer";
 import {useEffect, useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import {useCart} from "@/components/cart/CartContext";
-import {getProductDetails} from "@/apis/productsApi";
+import {getProductDetails} from "@/actions/product.actions";
 import {resolveProductInStock} from "@/lib/productStock";
 import {toast} from "@/hooks/use-toast";
 import {trackViewContent} from "@/lib/facebookPixel";

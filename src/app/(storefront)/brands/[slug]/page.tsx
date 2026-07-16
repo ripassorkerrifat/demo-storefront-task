@@ -1,5 +1,5 @@
 import BrandPageClient from "./BrandPageClient";
-import { getBrands } from "@/apis/brandApi";
+import {getBrands} from "@/actions/brand.actions";
 
 interface PageProps {
     params: Promise<{ slug: string }>;

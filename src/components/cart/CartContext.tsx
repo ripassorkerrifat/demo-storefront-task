@@ -10,7 +10,7 @@ import React, {
     useMemo,
 } from "react";
 import {useStoreFrontContext} from "@/context/useStoreFrontContext";
-import {validateCart} from "@/actions/products";
+import {validateCart} from "@/actions/product.actions";
 
 export interface CartItem {
     id: string;

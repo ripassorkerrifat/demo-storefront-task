@@ -1,6 +1,6 @@
-import {getCategories} from "@/apis/categoriesApi";
+import {getCategories} from "@/actions/category.actions";
 import {buildGetNextPageParam} from "@/lib/queryUtils";
-import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {useInfiniteQuery} from "@tanstack/react-query";
 
 type CategoryQueryParams = {
     slug: string;
@@ -8,17 +8,6 @@ type CategoryQueryParams = {
     search?: string;
     per_page?: number;
     sort_by?: string;
-};
-
-export const useGetCategories = (
-    params: CategoryQueryParams,
-    options = {},
-) => {
-    return useQuery({
-        queryKey: ["categories", params],
-        queryFn: () => getCategories(params),
-        ...options,
-    });
 };
 
 export const useInfiniteCategories = (

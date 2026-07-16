@@ -5,8 +5,16 @@ import {useMemo, useEffect, useRef, useCallback, useState} from "react";
 import {useInfiniteCategories} from "@/hooks/useCategories";
 import {ProductCard} from "@/components/products/ProductCard";
 
+import {Product, ProductCategory} from "@/types/product";
+
+interface CategoryApiResponse {
+    category?: ProductCategory | null;
+    data?: Product[];
+    meta?: any;
+}
+
 interface CategoryPageClientProps {
-    initialCategoryData: any;
+    initialCategoryData: CategoryApiResponse | null;
     categorySlug: string;
 }
 
@@ -186,7 +194,7 @@ export default function CategoryPageClient({
                     {allProducts.length > 0 ? (
                         <>
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                                {allProducts.map((product: any) => (
+                                {allProducts.map((product) => (
                                     <ProductCard
                                         key={product.id}
                                         product={product}

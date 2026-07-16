@@ -1,7 +1,9 @@
 import {Suspense} from "react";
 import {StorefrontWrapper} from "@/components/home/StorefrontWrapper";
-import {getStorefrontHome} from "@/actions/settings";
-import {getFeaturedProducts} from "@/actions/products";
+import {getStorefrontHome} from "@/actions/storefront.actions";
+import {getFeaturedProducts} from "@/actions/product.actions";
+
+import StorefrontLoading from "./loading";
 
 export default async function Home() {
     const [storefrontHomeData, featuredProducts] = await Promise.all([
@@ -11,12 +13,7 @@ export default async function Home() {
 
     return (
         <main className="flex-grow">
-            <Suspense
-                fallback={
-                    <div className="py-20 text-center">
-                        Loading storefront...
-                    </div>
-                }>
+            <Suspense fallback={<StorefrontLoading />}>
                 <StorefrontWrapper
                     storefrontHomeData={storefrontHomeData}
                     featuredProducts={featuredProducts || undefined}

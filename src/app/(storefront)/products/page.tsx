@@ -1,5 +1,5 @@
 import AllProductsClient from "./AllProductsClient";
-import {getProducts} from "@/actions/products";
+import {getProducts} from "@/actions/product.actions";
 import {DEFAULT_PAGE_SIZE} from "@/core/constants";
 
 interface PageProps {

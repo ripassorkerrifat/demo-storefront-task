@@ -1,9 +1,6 @@
 import {
-    getFeaturedProducts,
-    getProductDetails,
     getProducts,
-    getRelatedProducts,
-} from "@/actions/products";
+} from "@/actions/product.actions";
 import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {buildGetNextPageParam} from "@/lib/queryUtils";
 import {DEFAULT_PAGE_SIZE} from "@/core/constants";
@@ -18,30 +15,6 @@ export const useGetProducts = (
     return useQuery({
         queryKey: ["products", page, perPage, search, sort_by],
         queryFn: () => getProducts({page, perPage, search, sortBy: sort_by}),
-        ...options,
-    });
-};
-
-export const useGetFeaturedProducts = (options = {}) => {
-    return useQuery({
-        queryKey: ["featuredProducts"],
-        queryFn: () => getFeaturedProducts(),
-        ...options,
-    });
-};
-
-export const useGetProductDetails = (id: string, options = {}) => {
-    return useQuery({
-        queryKey: ["productDetails", id],
-        queryFn: () => getProductDetails(id),
-        ...options,
-    });
-};
-
-export const useGetRelatedProducts = (id: string, options = {}) => {
-    return useQuery({
-        queryKey: ["relatedProducts", id],
-        queryFn: () => getRelatedProducts(id),
         ...options,
     });
 };

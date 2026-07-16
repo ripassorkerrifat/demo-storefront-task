@@ -35,14 +35,16 @@ export function OrderSuccessView({ order, branding }: OrderSuccessViewProps) {
                     <div className="container mx-auto px-4 flex items-center justify-between">
                         <Link href="/" className="flex items-center gap-2 flex-shrink-0">
                             {branding.logo ? (
-                                <Image
-                                    src={branding.logo}
-                                    alt={branding.title || "Logo"}
-                                    priority
-                                    width={120}
-                                    height={40}
-                                    className="object-contain"
-                                />
+                                <div className="h-10 w-[140px] flex items-center">
+                                    <Image
+                                        src={branding.logo}
+                                        alt={branding.title || "Logo"}
+                                        priority
+                                        width={140}
+                                        height={40}
+                                        className="h-10 w-auto max-w-[140px] object-contain"
+                                    />
+                                </div>
                             ) : (
                                 <span
                                     className="text-xl font-bold"

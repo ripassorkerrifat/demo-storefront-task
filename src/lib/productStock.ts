@@ -66,3 +66,20 @@ export const resolveProductInStock = (product: ProductStockInput | null | undefi
 
   return isSourceInStock(product);
 };
+
+export interface PriceDisplayInput {
+    product_type?: "single" | "variable" | string | null;
+    price?: number | string | null;
+    price_range?: {
+        min: number | string;
+        max?: number | string;
+    } | null;
+}
+
+export const getDisplayPrice = (product: PriceDisplayInput | null | undefined): number => {
+    if (!product) return 0;
+    if (product.product_type === "variable" && product.price_range) {
+        return Number(product.price_range.min) || 0;
+    }
+    return Number(product.price) || 0;
+};

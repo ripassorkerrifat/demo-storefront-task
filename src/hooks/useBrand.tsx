@@ -1,6 +1,6 @@
-import {getBrands} from "@/apis/brandApi";
+import {getBrands} from "@/actions/brand.actions";
 import {buildGetNextPageParam} from "@/lib/queryUtils";
-import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
+import {useInfiniteQuery} from "@tanstack/react-query";
 
 type BrandQueryParams = {
     slug: string;
@@ -8,14 +8,6 @@ type BrandQueryParams = {
     search?: string;
     per_page?: number;
     sort_by?: string;
-};
-
-export const useGetBrands = (params: BrandQueryParams, options = {}) => {
-    return useQuery({
-        queryKey: ["brands", params],
-        queryFn: () => getBrands(params),
-        ...options,
-    });
 };
 
 export const useInfiniteBrands = (

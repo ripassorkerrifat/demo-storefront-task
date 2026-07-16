@@ -1,12 +1,11 @@
 import ProductPageClient from "./ProductPageClient";
 import {headers} from "next/headers";
-import {getStoreFrontSSR} from "@/apis/storefrontApi";
-import {getProductDetailsTitle} from "@/apis/productsApi";
+import {getStorefrontSettings} from "@/actions/storefront.actions";
 import {
     getProductDetails,
     getRelatedProducts,
     getStorefrontProductPage,
-} from "@/actions/products";
+} from "@/actions/product.actions";
 import {stripHtmlAndLimit} from "@/lib/utils";
 
 export async function generateMetadata({params}: any) {
@@ -17,8 +16,8 @@ export async function generateMetadata({params}: any) {
     const host = headersList.get("host");
 
     const fullUrl = `${protocol}://${host}/products/${id}`;
-    const store = await getStoreFrontSSR(fullUrl);
-    const product = await getProductDetailsTitle(fullUrl, id);
+    const store = await getStorefrontSettings();
+    const product = await getProductDetails(id);
 
     return {
         title:
@@ -55,18 +54,19 @@ interface PageProps {
 export default async function Page({params}: PageProps) {
     const {id} = await params;
 
-    const [productData, relatedProductsData, storefrontProductData] =
-        await Promise.all([
-            getProductDetails(id),
-            getRelatedProducts(id),
-            getStorefrontProductPage(),
-        ]);
+    // Start fetching related products in the background
+    const relatedProductsPromise = getRelatedProducts(id);
+
+    const [productData, storefrontProductData] = await Promise.all([
+        getProductDetails(id),
+        getStorefrontProductPage(),
+    ]);
 
     return (
         <ProductPageClient
-            initialProduct={productData || undefined}
-            initialRelatedProducts={relatedProductsData || undefined}
-            initialStorefrontProduct={storefrontProductData || undefined}
+            product={productData || undefined}
+            storefrontProduct={storefrontProductData || undefined}
+            relatedProductsPromise={relatedProductsPromise}
         />
     );
 }

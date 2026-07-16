@@ -1,25 +1,15 @@
 "use client";
 
-import React, {useState, useEffect, useMemo, useRef, useCallback} from "react";
+import React, {useState, useEffect, useMemo, useCallback} from "react";
 import Link from "next/link";
 import {useParams, usePathname, useRouter} from "next/navigation";
-import {ChevronRight, ChevronLeft} from "lucide-react";
+import {ChevronRight} from "lucide-react";
 import {useCart} from "@/components/cart/CartContext";
-import {cn} from "@/lib/utils";
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger,
-} from "@/components/ui/accordion";
-import {useGetProductDetails, useGetRelatedProducts} from "@/hooks/useProducts";
-import {ProductCard} from "@/components/products/ProductCard";
 
 import {useStoreFrontContext} from "@/context/useStoreFrontContext";
 import {trackAddToCart, trackViewContent} from "@/lib/facebookPixel";
-import {Product, ProductDetail} from "@/types/product";
+import {ProductDetail} from "@/types/product";
 import {resolveProductInStock} from "@/lib/productStock";
-import {FaWhatsapp} from "react-icons/fa6";
 import {
     trackAddToCartDataLayer,
     trackViewContentDataLayer,
@@ -30,13 +20,9 @@ import {ProductGallery} from "@/components/products/detail/ProductGallery";
 import {ProductInfo} from "@/components/products/detail/ProductInfo";
 import {VariationSelector} from "@/components/products/detail/VariationSelector";
 import {ProductActions} from "@/components/products/detail/ProductActions";
-
-export const getDisplayPrice = (product: Product): number => {
-    if (product.product_type === "variable" && product.price_range) {
-        return product.price_range.min;
-    }
-    return product.price;
-};
+import {ProductSecondaryActions} from "@/components/products/detail/ProductSecondaryActions";
+import {ProductDescription} from "@/components/products/detail/ProductDescription";
+import {RelatedProductsSection} from "@/components/products/detail/RelatedProductsSection";
 
 const normalizeVariationName = (variationName: string): string => {
     if (!variationName) return "";
@@ -45,54 +31,50 @@ const normalizeVariationName = (variationName: string): string => {
     );
 };
 
-// Storefront-level product config returned by the storefront product endpoint
-// (separate from the catalog Product — contains button labels, colors, sections)
+// config options for custom layout / button styles from cms settings
 interface StorefrontProductConfig {
     settings?: {
-        cart_button?: { label?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
-        buy_now_button?: { label?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
-        whatsapp_button?: { label?: string; number?: string; enabled?: boolean };
-        call_button?: { label?: string; number?: string; enabled?: boolean; colors?: { background?: string; text?: string } };
+        cart_button?: {
+            label?: string;
+            enabled?: boolean;
+            colors?: {background?: string; text?: string};
+        };
+        buy_now_button?: {
+            label?: string;
+            enabled?: boolean;
+            colors?: {background?: string; text?: string};
+        };
+        whatsapp_button?: {label?: string; number?: string; enabled?: boolean};
+        call_button?: {
+            label?: string;
+            number?: string;
+            enabled?: boolean;
+            colors?: {background?: string; text?: string};
+        };
     };
     sections?: Array<{
         id?: string;
         type?: string;
         enabled?: boolean;
-        settings?: { title?: string; [key: string]: unknown };
+        settings?: {title?: string; [key: string]: unknown};
         [key: string]: unknown;
     }>;
 }
 
 interface ProductPageClientProps {
-    initialProduct?: ProductDetail;
-    initialRelatedProducts?: ProductDetail[];
-    initialStorefrontProduct?: StorefrontProductConfig;
+    product?: ProductDetail;
+    storefrontProduct?: StorefrontProductConfig;
+    relatedProductsPromise?: Promise<any>;
 }
 
 export default function ProductPageClient({
-    initialProduct,
-    initialRelatedProducts,
-    initialStorefrontProduct,
+    product,
+    storefrontProduct,
+    relatedProductsPromise,
 }: ProductPageClientProps) {
     const {id} = useParams();
     const productId = id as string;
 
-    const {
-        data: productItem,
-        isFetching,
-        isPending,
-    } = useGetProductDetails(productId!, {
-        enabled: !!productId,
-        initialData: initialProduct || undefined,
-    });
-
-    const {data: relatedProductsData, isLoading: relatedLoading} =
-        useGetRelatedProducts(productId!, {
-            enabled: !!productId,
-            initialData: initialRelatedProducts || undefined,
-        });
-
-    const storefrontProduct = initialStorefrontProduct;
     const {data: storefront} = useStoreFrontContext();
 
     const currencySymbol =
@@ -132,9 +114,9 @@ export default function ProductPageClient({
         relatedProductsSection?.settings?.title || "Related Products";
 
     const productDetails = useMemo(() => {
-        if (!productItem) return null;
+        if (!product) return null;
 
-        const item = productItem as any;
+        const item = product as any;
         const variations: Record<string, {id: string; options: string[]}> = {};
 
         if (item.product_type === "variable" && item.skus) {
@@ -193,74 +175,15 @@ export default function ProductPageClient({
             parent: item?.parent || null,
             images: item?.images ?? [],
         };
-    }, [productItem]);
-
-    const relatedProducts = useMemo(() => {
-        const rawRelated = relatedProductsData as any;
-        if (!rawRelated) return [];
-
-        let productsArray: any[] = [];
-
-        if (Array.isArray(rawRelated)) {
-            productsArray = rawRelated;
-        } else if (
-            rawRelated.data &&
-            Array.isArray(rawRelated.data)
-        ) {
-            productsArray = rawRelated.data;
-        } else if (
-            rawRelated.products &&
-            Array.isArray(rawRelated.products)
-        ) {
-            productsArray = rawRelated.products;
-        }
-
-        let limitedProducts = productsArray;
-        if (relatedProductsSection?.settings?.limit) {
-            const limit = parseInt(String(relatedProductsSection.settings.limit), 10);
-            if (!isNaN(limit) && limit > 0) {
-                limitedProducts = productsArray.slice(0, limit);
-            }
-        }
-
-        if (relatedProductsSection?.settings?.order_by) {
-            const orderBy = relatedProductsSection.settings.order_by;
-            if (orderBy === "oldest") {
-                limitedProducts = [...limitedProducts].reverse();
-            }
-        }
-
-        return limitedProducts.map((product: any) => ({
-            id: product.id,
-            name: product.name,
-            slug: product.slug,
-            category: product.category?.name || "Products",
-            price: getDisplayPrice(product),
-            discount_price: product.discount_price ?? null,
-            image: product.image,
-            description: product.short_description || product.description,
-            imageHint: product.category?.name?.toLowerCase() || "product",
-            product_type: product.product_type,
-            skus: product.skus,
-            inStock: resolveProductInStock(product),
-        }));
-    }, [relatedProductsData, relatedProductsSection]);
-
+    }, [product]);
     const router = useRouter();
-    const {addToCart, setIsDrawerOpen, isDrawerOpen} = useCart();
+    const {addToCart, setIsDrawerOpen} = useCart();
     const [quantity, setQuantity] = useState(1);
     const [selectedVariations, setSelectedVariations] = useState<
         Record<string, string>
     >({});
     const [activeImage, setActiveImage] = useState(0);
     const [isAddingToCart, setIsAddingToCart] = useState(false);
-    const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-    const [hasDescriptionOverflow, setHasDescriptionOverflow] = useState(false);
-    const descriptionRef = useRef<HTMLDivElement>(null);
-
-    const sliderRef = useRef<HTMLDivElement>(null);
-    const [canScrollLeft, setCanScrollLeft] = useState(false);
-    const [canScrollRight, setCanScrollRight] = useState(false);
     const pathname = usePathname();
 
     const productImages = useMemo(() => {
@@ -276,34 +199,6 @@ export default function ProductPageClient({
     useEffect(() => {
         setActiveImage(0);
     }, [productId, productImages.length]);
-
-    useEffect(() => {
-        setIsDescriptionExpanded(false);
-    }, [productDetails?.description]);
-
-    useEffect(() => {
-        if (isDescriptionExpanded) return;
-
-        const descriptionEl = descriptionRef.current;
-        if (!descriptionEl) {
-            setHasDescriptionOverflow(false);
-            return;
-        }
-
-        const checkOverflow = () => {
-            setHasDescriptionOverflow(
-                descriptionEl.scrollHeight > descriptionEl.clientHeight + 1,
-            );
-        };
-
-        const rafId = window.requestAnimationFrame(checkOverflow);
-        window.addEventListener("resize", checkOverflow);
-
-        return () => {
-            window.cancelAnimationFrame(rafId);
-            window.removeEventListener("resize", checkOverflow);
-        };
-    }, [productDetails?.description, isDescriptionExpanded]);
 
     const currentSku = useMemo(() => {
         if (!productDetails || productDetails.productType !== "variable")
@@ -397,8 +292,8 @@ export default function ProductPageClient({
     }, [productDetails, currentSku]);
 
     const isProductInStock = useMemo(() => {
-        return resolveProductInStock(productItem as any);
-    }, [productItem]);
+        return resolveProductInStock(product as any);
+    }, [product]);
 
     const isCurrentSelectionInStock = useMemo(() => {
         if (!productDetails) return false;
@@ -464,40 +359,6 @@ export default function ProductPageClient({
         }
     }, [productDetails]);
 
-    const checkScrollButtons = useCallback(() => {
-        if (sliderRef.current) {
-            const {scrollLeft, scrollWidth, clientWidth} = sliderRef.current;
-            setCanScrollLeft(scrollLeft > 0);
-            setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 10);
-        }
-    }, []);
-
-    const scroll = useCallback(
-        (direction: "left" | "right") => {
-            if (sliderRef.current) {
-                const scrollAmount = 400;
-                const newScrollPosition =
-                    direction === "left"
-                        ? sliderRef.current.scrollLeft - scrollAmount
-                        : sliderRef.current.scrollLeft + scrollAmount;
-
-                sliderRef.current.scrollTo({
-                    left: newScrollPosition,
-                    behavior: "smooth",
-                });
-
-                setTimeout(() => {
-                    checkScrollButtons();
-                }, 300);
-            }
-        },
-        [checkScrollButtons],
-    );
-
-    const handleScroll = useCallback(() => {
-        checkScrollButtons();
-    }, [checkScrollButtons]);
-
     useEffect(() => {
         const handleRouteChange = () => {
             setIsDrawerOpen(false);
@@ -509,24 +370,6 @@ export default function ProductPageClient({
             window.removeEventListener("popstate", handleRouteChange);
         };
     }, [setIsDrawerOpen]);
-
-    useEffect(() => {
-        const slider = sliderRef.current;
-        if (slider) {
-            slider.addEventListener("scroll", handleScroll);
-            setTimeout(checkScrollButtons, 100);
-
-            return () => {
-                slider.removeEventListener("scroll", handleScroll);
-            };
-        }
-    }, [handleScroll, checkScrollButtons]);
-
-    useEffect(() => {
-        if (relatedProducts.length > 0) {
-            setTimeout(checkScrollButtons, 100);
-        }
-    }, [relatedProducts, checkScrollButtons]);
 
     const handleVariationSelect = (variationName: string, value: string) => {
         setSelectedVariations((prev) => ({
@@ -569,7 +412,7 @@ export default function ProductPageClient({
             ...(selectedVariations && {variations: selectedVariations}),
         };
 
-        addToCart(productToAdd as any);
+        addToCart(productToAdd);
 
         if (storefront?.facebook_pixel?.enabled) {
             trackAddToCart(
@@ -723,56 +566,6 @@ export default function ProductPageClient({
         currencyCode,
     ]);
 
-    if (isPending || isFetching) {
-        return (
-            <main className="flex-grow [&_button:hover]:opacity-90">
-                {Breadcrumb && (
-                    <div className="bg-[#F8F8F8] border border-[#0000000F]">
-                        <div className="container mx-auto px-4 py-3 flex items-center gap-2">
-                            <div className="h-3 w-10 bg-gray-200 rounded animate-pulse" />
-                            <div className="h-3 w-3 bg-gray-200 rounded animate-pulse" />
-                            <div className="h-3 w-40 bg-gray-200 rounded animate-pulse" />
-                        </div>
-                    </div>
-                )}
-
-                <div className="container mx-auto px-4 py-10 lg:py-14">
-                    <div className="mx-auto flex max-w-6xl flex-col gap-12 lg:flex-row lg:items-start lg:justify-between lg:gap-12">
-                        {/* Image skeleton */}
-                        <div className="flex w-full max-w-[489px] flex-col gap-6 lg:flex-shrink-0">
-                            <div className="w-full max-h-[756px] min-h-[600px] bg-gray-200 rounded-2xl lg:rounded-3xl animate-pulse" />
-                            <div className="flex gap-3">
-                                {[...Array(4)].map((_, i) => (
-                                    <div
-                                        key={i}
-                                        className="w-16 h-16 md:w-20 md:h-20 rounded-xl bg-gray-200 animate-pulse flex-shrink-0"
-                                    />
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Info skeleton */}
-                        <div className="w-full max-w-[520px] flex flex-col gap-5 lg:pt-2">
-                            <div className="h-8 w-3/4 bg-gray-200 rounded animate-pulse" />
-                            <div className="h-6 w-1/3 bg-gray-200 rounded animate-pulse" />
-                            <div className="space-y-2">
-                                <div className="h-4 w-full bg-gray-200 rounded animate-pulse" />
-                                <div className="h-4 w-5/6 bg-gray-200 rounded animate-pulse" />
-                                <div className="h-4 w-4/6 bg-gray-200 rounded animate-pulse" />
-                            </div>
-                            <div className="flex gap-3 pt-2">
-                                <div className="h-[50px] w-[130px] bg-gray-200 rounded-[12px] animate-pulse" />
-                                <div className="h-[50px] flex-1 bg-gray-200 rounded-[12px] animate-pulse" />
-                            </div>
-                            <div className="h-[50px] w-full bg-gray-200 rounded-[12px] animate-pulse" />
-                            <div className="h-[50px] w-full bg-gray-200 rounded-[12px] animate-pulse" />
-                        </div>
-                    </div>
-                </div>
-            </main>
-        );
-    }
-
     if (!productDetails) {
         return (
             <div className="flex-grow flex items-center justify-center py-20">
@@ -879,278 +672,47 @@ export default function ProductPageClient({
                                 handleCallNow={handleCallNow}
                             />
 
-                            {/* Secondary Buttons (For items not set as primary button type) */}
-                            <div className="space-y-4 pt-1 w-full">
-                                {sideButtonType !== "buy" &&
-                                    isSelectionPurchasable &&
-                                    settings?.buy_now_button?.enabled !==
-                                        false && (
-                                        <button
-                                            onClick={handleBuyNow}
-                                            type="button"
-                                            className="w-full h-[50px] rounded-[12px] font-[600] animate-pulse-scale flex items-center justify-center text-sm"
-                                            style={{
-                                                backgroundColor:
-                                                    buyNowButtonBgColor ||
-                                                    "#000000",
-                                                color:
-                                                    buyNowButtonTextColor ||
-                                                    "#ffffff",
-                                            }}>
-                                            {buyNowButtonLabel}
-                                        </button>
-                                    )}
+                            {/* Secondary Actions & SKU identifier */}
+                            <ProductSecondaryActions
+                                sideButtonType={sideButtonType}
+                                isSelectionPurchasable={isSelectionPurchasable}
+                                buyNowButtonEnabled={
+                                    settings?.buy_now_button?.enabled !== false
+                                }
+                                buyNowButtonBgColor={buyNowButtonBgColor}
+                                buyNowButtonTextColor={buyNowButtonTextColor}
+                                buyNowButtonLabel={buyNowButtonLabel}
+                                isWhatsappEnabled={isWhatsappEnabled}
+                                whatsappButtonLabel={whatsappButtonLabel}
+                                isCallEnabled={isCallEnabled}
+                                callButtonBgColor={callButtonBgColor}
+                                callButtonTextColor={callButtonTextColor}
+                                callButtonLabel={callButtonLabel}
+                                currentSku={currentSku}
+                                handleBuyNow={handleBuyNow}
+                                handleWhatsAppOrder={handleWhatsAppOrder}
+                                handleCallNow={handleCallNow}
+                            />
 
-                                {sideButtonType !== "whatsapp" &&
-                                    isWhatsappEnabled && (
-                                        <button
-                                            onClick={handleWhatsAppOrder}
-                                            type="button"
-                                            className="w-full h-[50px] rounded-[12px] bg-[#19E561] hover:bg-[#19E561] text-[#010101] hover:text-[#010101] font-[600] flex items-center justify-center text-sm gap-2">
-                                            <FaWhatsapp className="w-6 h-6" />
-                                            {whatsappButtonLabel}
-                                        </button>
-                                    )}
-
-                                {sideButtonType !== "call" && isCallEnabled && (
-                                    <button
-                                        onClick={handleCallNow}
-                                        type="button"
-                                        className="w-full h-[50px] rounded-[12px] flex items-center justify-center text-sm font-semibold border"
-                                        style={{
-                                            backgroundColor:
-                                                callButtonBgColor || "#ffffff",
-                                            color:
-                                                callButtonTextColor ||
-                                                "#000000",
-                                            borderColor: callButtonBgColor
-                                                ? "transparent"
-                                                : "#e5e7eb",
-                                        }}>
-                                        {callButtonLabel}
-                                    </button>
-                                )}
-                            </div>
-
-                            {/* Sku identifier */}
-                            {currentSku && (
-                                <div className="pt-3 border-t border-gray-100 w-full">
-                                    <p className="text-xs text-gray-500">
-                                        SKU: {currentSku.sku}
-                                    </p>
-                                </div>
-                            )}
-
-                            {/* Product Long Description */}
-                            <div className="pt-4 md:pt-6 space-y-2 w-full">
-                                {productDetails.description &&
-                                    productDetails.description.length > 0 && (
-                                        <div className="w-full">
-                                            <div
-                                                ref={descriptionRef}
-                                                className="text-gray-600 text-sm leading-relaxed overflow-hidden transition-all duration-300"
-                                                style={
-                                                    isDescriptionExpanded
-                                                        ? undefined
-                                                        : {
-                                                              display:
-                                                                  "-webkit-box",
-                                                              WebkitLineClamp: 5,
-                                                              WebkitBoxOrient:
-                                                                  "vertical",
-                                                              overflow:
-                                                                  "hidden",
-                                                          }
-                                                }
-                                                dangerouslySetInnerHTML={{
-                                                    __html: productDetails.description,
-                                                }}
-                                            />
-                                            {hasDescriptionOverflow && (
-                                                <button
-                                                    onClick={() =>
-                                                        setIsDescriptionExpanded(
-                                                            (prev) => !prev,
-                                                        )
-                                                    }
-                                                    type="button"
-                                                    className="mt-4 flex items-center gap-1 text-[14px] font-semibold text-gray-700 hover:text-black transition-colors">
-                                                    {isDescriptionExpanded
-                                                        ? "See Less"
-                                                        : "See More"}
-                                                    <ChevronRight
-                                                        className={cn(
-                                                            "w-4 h-4 transition-transform",
-                                                            isDescriptionExpanded
-                                                                ? "-rotate-90"
-                                                                : "rotate-90",
-                                                        )}
-                                                    />
-                                                </button>
-                                            )}
-                                        </div>
-                                    )}
-
-                                {/* Accordion for Brand & Category Details */}
-                                <Accordion
-                                    type="single"
-                                    collapsible
-                                    className="w-full">
-                                    {(productDetails.brand !== "N/A" ||
-                                        productDetails.category !== "N/A") && (
-                                        <AccordionItem
-                                            value="details"
-                                            className="border-none">
-                                            <AccordionTrigger className="text-[13px] md:text-[14px] font-bold tracking-wider py-4 md:py-5 hover:no-underline text-gray-700">
-                                                Product Details
-                                            </AccordionTrigger>
-                                            <AccordionContent className="text-gray-600 text-sm">
-                                                <div className="space-y-1">
-                                                    {productDetails.brand !==
-                                                        "N/A" && (
-                                                        <p>
-                                                            <span className="font-medium">
-                                                                Brand:
-                                                            </span>{" "}
-                                                            {productDetails.brandSlug ? (
-                                                                <Link
-                                                                    href={`/brands/${productDetails.brandSlug}`}
-                                                                    className="text-[#FF4D00] hover:underline">
-                                                                    {
-                                                                        productDetails.brand
-                                                                    }
-                                                                </Link>
-                                                            ) : (
-                                                                productDetails.brand
-                                                            )}
-                                                        </p>
-                                                    )}
-                                                    {productDetails.category !==
-                                                        "N/A" && (
-                                                        <p>
-                                                            <span className="font-medium">
-                                                                Category:
-                                                            </span>{" "}
-                                                            {productDetails.categorySlug ? (
-                                                                <Link
-                                                                    href={`/categories/${productDetails.categorySlug}`}
-                                                                    className="text-[#FF4D00] hover:underline">
-                                                                    {
-                                                                        productDetails.category
-                                                                    }
-                                                                </Link>
-                                                            ) : (
-                                                                productDetails.category
-                                                            )}
-                                                        </p>
-                                                    )}
-                                                </div>
-                                            </AccordionContent>
-                                        </AccordionItem>
-                                    )}
-                                </Accordion>
-                            </div>
+                            {/* Product Long Description & Details */}
+                            <ProductDescription
+                                description={productDetails.description}
+                                brand={productDetails.brand}
+                                brandSlug={productDetails.brandSlug}
+                                category={productDetails.category}
+                                categorySlug={productDetails.categorySlug}
+                            />
                         </div>
                     </div>
                 </div>
-
                 {/* RELATED PRODUCTS */}
-                {relatedProductsSection?.enabled &&
-                    relatedProducts.length > 0 && (
-                        <div className="mt-16 lg:mt-24 space-y-6 lg:space-y-10 max-w-6xl mx-auto w-full">
-                            <div className="flex items-center justify-between border-b pb-3 lg:pb-4">
-                                <h2 className="text-xl lg:text-2xl font-bold text-black uppercase tracking-tight">
-                                    {relatedProductsTitle}
-                                </h2>
-                                {relatedProducts.length > 4 && (
-                                    <div className="hidden lg:flex gap-2">
-                                        <button
-                                            onClick={() => scroll("left")}
-                                            disabled={!canScrollLeft}
-                                            className={cn(
-                                                "w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-[#F3F4F6] flex items-center justify-center transition-colors",
-                                                canScrollLeft
-                                                    ? "hover:bg-gray-200 text-gray-700 cursor-pointer"
-                                                    : "text-gray-400 cursor-not-allowed opacity-80",
-                                            )}
-                                            aria-label="Scroll left">
-                                            <ChevronLeft className="w-4 h-4 lg:w-5 lg:h-5" />
-                                        </button>
-                                        <button
-                                            onClick={() => scroll("right")}
-                                            disabled={!canScrollRight}
-                                            className={cn(
-                                                "w-8 h-8 lg:w-10 lg:h-10 rounded-full bg-[#F3F4F6] flex items-center justify-center transition-colors",
-                                                canScrollRight
-                                                    ? "hover:bg-gray-200 text-gray-700 cursor-pointer"
-                                                    : "text-gray-400 cursor-not-allowed opacity-80",
-                                            )}
-                                            aria-label="Scroll right">
-                                            <ChevronRight className="w-4 h-4 lg:w-5 lg:h-5" />
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-
-                            {relatedLoading ? (
-                                <div className="flex justify-center py-12">
-                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#FF4D00]"></div>
-                                </div>
-                            ) : relatedProducts.length > 0 ? (
-                                <>
-                                    <div className="grid grid-cols-2 gap-4 lg:hidden max-w-4xl mx-auto">
-                                        {relatedProducts.map((p: any) => (
-                                            <ProductCard
-                                                key={p.id}
-                                                product={p as any}
-                                            />
-                                        ))}
-                                    </div>
-
-                                    <div className="hidden lg:block relative">
-                                        <div
-                                            ref={sliderRef}
-                                            className="flex gap-6 overflow-x-auto scroll-smooth scrollbar-hide pb-4"
-                                            style={{
-                                                scrollbarWidth: "none",
-                                                msOverflowStyle: "none",
-                                            }}>
-                                            {relatedProducts.map((p: any) => (
-                                                <div
-                                                    key={p.id}
-                                                    className="flex-shrink-0 w-[calc(25%-18px)] min-w-[250px]">
-                                                    <ProductCard
-                                                        key={p.id}
-                                                        product={p as any}
-                                                    />
-                                                </div>
-                                            ))}
-                                        </div>
-
-                                        {relatedProducts.length > 4 && (
-                                            <div className="lg:hidden flex justify-center mt-4 gap-2">
-                                                <div className="text-xs text-gray-400 flex items-center gap-1">
-                                                    <span className="animate-pulse">
-                                                        ←
-                                                    </span>
-                                                    <span>
-                                                        Swipe to see more
-                                                    </span>
-                                                    <span className="animate-pulse">
-                                                        →
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        )}
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="text-center py-12 text-gray-500">
-                                    <p>No related products found.</p>
-                                </div>
-                            )}
-                        </div>
-                    )}
+                {relatedProductsSection?.enabled && relatedProductsPromise && (
+                    <RelatedProductsSection
+                        promise={relatedProductsPromise}
+                        relatedProductsSection={relatedProductsSection}
+                        relatedProductsTitle={relatedProductsTitle}
+                    />
+                )}
             </div>
         </main>
     );

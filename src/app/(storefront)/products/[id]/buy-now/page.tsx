@@ -1,19 +1,19 @@
-'use client';
+"use client";
 
-import { useEffect, useRef } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { getProductDetails } from '@/apis/productsApi';
-import { useCart } from '@/components/cart/CartContext';
-import { toast } from '@/hooks/use-toast';
-import { resolveProductInStock } from '@/lib/productStock';
+import {useEffect, useRef} from "react";
+import {useParams, useRouter} from "next/navigation";
+import {getProductDetails} from "@/actions/product.actions";
+import {useCart} from "@/components/cart/CartContext";
+import {toast} from "@/hooks/use-toast";
+import {resolveProductInStock} from "@/lib/productStock";
 
 export default function ProductBuyNowPage() {
     const router = useRouter();
-    const { id } = useParams();
+    const {id} = useParams();
     const productSlug = id as string;
     const inProgressRef = useRef(false);
 
-    const { addToCart, clearCart, setIsDrawerOpen } = useCart();
+    const {addToCart, clearCart, setIsDrawerOpen} = useCart();
 
     useEffect(() => {
         if (!productSlug || inProgressRef.current) {
@@ -27,28 +27,29 @@ export default function ProductBuyNowPage() {
                 const product = await getProductDetails(productSlug);
 
                 if (!product?.id) {
-                    router.replace('/not-found');
+                    router.replace("/not-found");
                     return;
                 }
 
                 const isInStock = resolveProductInStock(product);
                 if (!isInStock) {
                     toast({
-                        title: 'Out of stock',
-                        description: 'This product is currently out of stock.',
+                        title: "Out of stock",
+                        description: "This product is currently out of stock.",
                     });
                     router.replace(`/products/${productSlug}`);
                     return;
                 }
 
                 const effectivePrice =
-                    typeof product?.discount_price === 'number' &&
-                        product.discount_price >= 0 &&
-                        product.discount_price < (product.price ?? 0)
+                    typeof product?.discount_price === "number" &&
+                    product.discount_price >= 0 &&
+                    product.discount_price < (product.price ?? 0)
                         ? product.discount_price
-                        : product?.product_type === 'variable' && product?.price_range
-                            ? product.price_range.min
-                            : (product?.price ?? 0);
+                        : product?.product_type === "variable" &&
+                            product?.price_range
+                          ? product.price_range.min
+                          : (product?.price ?? 0);
 
                 clearCart();
                 setIsDrawerOpen(false);
@@ -59,20 +60,21 @@ export default function ProductBuyNowPage() {
                 addToCart({
                     id: String(product.id),
                     slug: product.slug || productSlug,
-                    name: product.name || 'Product',
+                    name: product.name || "Product",
                     price: effectivePrice,
-                    image: product.image_thumbnail || product.image || undefined,
+                    image:
+                        product.image_thumbnail || product.image || undefined,
                     quantity: 1,
                 });
 
-                router.replace('/checkout');
+                router.replace("/checkout");
             } catch (error) {
-                console.error('Direct buy-now handler failed:', error);
+                console.error("Direct buy-now handler failed:", error);
                 toast({
-                    title: 'Something went wrong',
-                    description: 'Failed to process buy now. Please try again.',
+                    title: "Something went wrong",
+                    description: "Failed to process buy now. Please try again.",
                 });
-                router.replace('/');
+                router.replace("/");
             }
         };
 

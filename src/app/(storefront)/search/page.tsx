@@ -1,5 +1,5 @@
-import { SearchResultsClient } from "./SearchResultsClient";
-import { getProducts } from "@/apis/productsApi";
+import {SearchResultsClient} from "./SearchResultsClient";
+import {getProducts} from "@/actions/product.actions";
 
 interface PageProps {
     searchParams: Promise<{
@@ -16,7 +16,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
     let initialSearchData = null;
     if (query) {
-        initialSearchData = await getProducts(page, 12, query, '');
+        initialSearchData = await getProducts({page, perPage: 12, search: query, sortBy: ""});
     }
 
     return (

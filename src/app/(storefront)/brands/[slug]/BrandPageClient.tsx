@@ -5,8 +5,16 @@ import {useMemo, useEffect, useRef, useCallback, useState} from "react";
 import {ProductCard} from "@/components/products/ProductCard";
 import {useInfiniteBrands} from "@/hooks/useBrand";
 
+import {Product, ProductBrand} from "@/types/product";
+
+interface BrandApiResponse {
+    brand?: ProductBrand | null;
+    data?: Product[];
+    meta?: any;
+}
+
 interface BrandPageClientProps {
-    initialBrandData: any;
+    initialBrandData: BrandApiResponse | null;
     brandSlug: string;
 }
 
@@ -182,7 +190,7 @@ export default function BrandPageClient({
                     {products.length > 0 ? (
                         <>
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-                                {products.map((product: any) => (
+                                {products.map((product) => (
                                     <ProductCard
                                         key={product.id}
                                         product={product}

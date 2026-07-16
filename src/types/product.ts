@@ -30,7 +30,7 @@ export type Product = {
     } | null;
 };
 
-// ─── Variation & SKU Types for Product Detail Page ───────────────────────────
+// Types for product variations and SKUs
 
 export type VariationOption = {
     id: string;
@@ -69,6 +69,7 @@ export type ProductBrand = {
     name: string;
     slug: string;
     logo?: string | null;
+    description?: string | null;
 };
 
 export type ProductVariation = {

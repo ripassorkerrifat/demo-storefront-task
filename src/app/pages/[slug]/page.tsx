@@ -1,4 +1,4 @@
-import {getStorefrontSettings} from "@/actions/settings";
+import {getStorefrontSettings} from "@/actions/storefront.actions";
 import DynamicPageClient from "./DynamicPageClient";
 import HeaderWrapper from "@/components/layout/HeaderWrapper";
 
